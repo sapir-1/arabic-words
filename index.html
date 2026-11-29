@@ -187,6 +187,54 @@ body.can-speak .spk{display:inline-flex}
 .dialog p{margin:0;color:var(--muted)}
 .btn.danger{background:var(--rose)}
 
+/* folders */
+.lessons.mine{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:8px}
+.ftile{align-items:flex-start;text-align:start;padding:10px 12px 9px}
+.ftile .fn{font-size:16px;font-weight:800;line-height:1.25;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ftile.on .fn{color:var(--cobalt)}
+.ftile .lc{font-weight:600}
+.ftile .bar{width:100%}
+.addtile{border-style:dashed;justify-content:center;align-items:center;font-weight:700;color:var(--cobalt-2);min-height:64px}
+.mode.cam{background:var(--teal);border-color:var(--teal);color:#fff;flex-direction:row;align-items:center;gap:14px}
+.mode.cam span{color:#d8f3ee}
+.mode.cam svg{flex:none}
+.frow{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;text-align:start;margin-top:8px}
+.frow b{flex:1;font-size:17px}
+.frow small{color:var(--muted);font-size:14px}
+.tchip{font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:20px;background:var(--saffron-soft);color:#7a5207;white-space:nowrap}
+.tchip.lesson{background:var(--cobalt-soft);color:var(--cobalt)}
+.tchip.date{background:var(--teal-soft);color:var(--teal)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.acts .btn{margin:0;flex:1 1 140px;font-size:16px;padding:12px}
+.edit{font-size:14px;font-weight:700;color:var(--cobalt-2);padding:4px 6px}
+.in{width:100%;font:inherit;font-size:16px;padding:9px 11px;border-radius:11px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}
+.in:focus{outline:none;border-color:var(--cobalt)}
+.in.ar{font-family:'Amiri','Noto Naskh Arabic',serif;font-size:22px;padding:4px 11px}
+.lbl{display:block;font-size:14px;font-weight:700;color:var(--muted);margin:12px 0 4px}
+.types{display:flex;gap:6px;margin-top:4px}
+.types button{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:8px 4px;font-weight:700;font-size:15px;background:var(--surface);color:var(--muted)}
+.types button[aria-pressed="true"]{border-color:var(--cobalt);background:var(--cobalt-soft);color:var(--cobalt)}
+.panel{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:14px}
+.panel h3{margin:0 0 4px;font-size:17px}
+.shots{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.shots div{position:relative}
+.shots img{width:84px;height:84px;object-fit:cover;border-radius:12px;border:1.5px solid var(--line);display:block}
+.shots button{position:absolute;top:-6px;inset-inline-end:-6px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;line-height:24px}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.busy{text-align:center;padding:26px 0;color:var(--muted);font-weight:700}
+.spin{width:34px;height:34px;border:4px solid var(--cobalt-soft);border-top-color:var(--cobalt);border-radius:50%;margin:0 auto 12px;animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{background:var(--rose-soft);color:#7d1e31;border-radius:14px;padding:12px 14px;margin-top:12px;font-weight:600}
+.okmsg{background:var(--teal-soft);color:#0a5249;border-radius:14px;padding:12px 14px;margin-top:12px;font-weight:600}
+.rv{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:8px}
+.rv.off{opacity:.5}
+.rv input[type=checkbox]{width:22px;height:22px;margin-top:12px;accent-color:var(--teal)}
+.rv-f{flex:1;display:grid;gap:6px;min-width:0}
+.rv-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dup{color:var(--rose);font-weight:700;font-size:13.5px}
+.sticky{position:sticky;bottom:10px}
+
 @media (max-width:380px){
   #app{padding:14px 12px 48px}
   .hero-w{font-size:60px}
@@ -326,15 +374,46 @@ const LESSONS=[
  ]}
 ];
 const WORDS=[];
-LESSONS.forEach(L=>L.w.forEach((x,i)=>{
-  const id=L.k+i;
-  WORDS.push({id,lesson:L.k,ar:x[0],he:x[1],cat:x[2],pl:x[3]||null,note:x[4]||null});
-  /* the plural is its own word, listed right after the singular */
-  if(x[3]) WORDS.push({id:id+'p',lesson:L.k,ar:x[3],he:'ר׳ של: '+x[1],cat:'pl',pl:null,note:null,base:id});
-}));
-const LNAME=k=>'שיעור '+LESSONS.find(l=>l.k===k).letter+'׳';
 const TIPS=['ר׳ = ריבוי. צורות הריבוי מופיעות כמילים נפרדות, מיד אחרי היחיד, וכדאי ללמוד אותן יחד.',
-  ...WORDS.filter(w=>w.note).map(w=>w.note)];
+  ...LESSONS.flatMap(L=>L.w.filter(x=>x[4]).map(x=>x[4]))];
+/* folders: the five built-in lessons + folders the user creates (topic / lesson / date) */
+const FTYPE={topic:'נושא',lesson:'שיעור',date:'תאריך'};
+const userFolders=()=>(P.folders||[]).filter(f=>!f.del);
+function FOLDERS(){
+  return [...LESSONS.map(L=>({id:L.k,name:'שיעור '+L.letter+'׳',short:L.letter+'׳',type:'lesson',builtin:true})),...userFolders()];
+}
+const FOLDER=k=>FOLDERS().find(f=>f.id===k);
+const LNAME=k=>{const f=FOLDER(k);return f?f.name:''};
+function rebuild(){
+  WORDS.length=0;
+  const add=(id,lesson,ar,he,cat,pl,note,custom)=>{
+    WORDS.push({id,lesson,ar,he,cat:CAT[cat]&&cat!=='pl'?cat:'n',pl:pl||null,note:note||null,custom});
+    /* the plural is its own word, listed right after the singular */
+    if(pl) WORDS.push({id:id+'p',lesson,ar:pl,he:'ר׳ של: '+he,cat:'pl',pl:null,note:null,base:id,custom});
+  };
+  LESSONS.forEach(L=>L.w.forEach((x,i)=>add(L.k+i,L.k,x[0],x[1],x[2],x[3],x[4],false)));
+  const ids=new Set(FOLDERS().map(f=>f.id));
+  (P.words||[]).filter(w=>!w.del&&ids.has(w.f)).forEach(w=>add(w.id,w.f,w.ar,w.he,w.cat,w.pl,w.note,true));
+}
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function fmtDate(s){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?`${+m[3]}.${+m[2]}.${m[1]}`:''}
+/* merge folders/words coming from another device: newest edit (t) wins per id */
+function mergeLib(rf,rw){
+  let ch=false;
+  const m=(key,rem)=>{
+    if(!Array.isArray(rem)) return;
+    const loc=P[key];
+    for(const r of rem){
+      if(!r||!r.id) continue;
+      const i=loc.findIndex(x=>x.id===r.id);
+      if(i<0){loc.push(r);ch=true}
+      else if((r.t||0)>(loc[i].t||0)){loc[i]=r;ch=true}
+    }
+  };
+  m('folders',rf);m('words',rw);
+  if(ch){saveLocal();rebuild()}
+  return ch;
+}
 
 /* ===== Helpers ===== */
 const $=s=>document.querySelector(s);
@@ -353,6 +432,7 @@ const arWrap=s=>s.replace(/[؀-ۿ]+(?:\s+[؀-ۿ]+)*/g,m=>`<span class="ar" lang=
 const AR=(t,cls='')=>`<span class="ar ${cls}" lang="ar" dir="rtl">${esc(t)}</span>`;
 const ICON_SPK='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const ICON_X='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const ICON_CAM='<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="3.6" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>';
 const spk=(text,cls='')=>`<button class="spk ${cls}" data-say="${esc(text)}" aria-label="השמעה">${ICON_SPK}</button>`;
 
 /* ===== Progress (local + per-person store when available) ===== */
@@ -360,7 +440,12 @@ const LS='arabic-vocab-v1';
 let P={boxes:{},days:{},t:0};
 try{const s=localStorage.getItem(LS); if(s) P=Object.assign(P,JSON.parse(s));}catch(e){}
 if(!P.days||typeof P.days!=='object') P.days={};
+if(!Array.isArray(P.folders)) P.folders=[];
+if(!Array.isArray(P.words)) P.words=[];
+rebuild();
 let remoteRef=null,writing=false,pending=false,wTimer=null;
+let SYNC={s:'checking',why:''},XMSG='';
+let view='home',heroId=null,heroOpen=false,QS=null,FC=null,M=null,DQ='',FC_DIR='ar',QUIZ_DIR='mix',ST_RANGE=7;
 /* Sync backend: a Google Apps Script web app (see Code.gs). Paste its /exec address here once,
    or leave empty and enter it from the stats screen on each device. */
 const SYNC_URL='https://script.google.com/macros/s/AKfycbxApGb6YuRQZpn4FY2_7qHtzfw4KPJBFdT2Gn7Y0K5Y6rcU3OJiGWyUVpvXcyNDcmGfLw/exec';
@@ -378,7 +463,7 @@ async function api(method,body){
   if(!j||!j.ok) throw new Error((j&&j.error)||'bad');
   return j;
 }
-const remotePush=()=>api('POST',{key:CFG.code,data:{boxes:P.boxes,days:P.days,t:P.t}});
+const remotePush=()=>api('POST',{key:CFG.code,data:{boxes:P.boxes,days:P.days,t:P.t,folders:P.folders,words:P.words}});
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(P))}catch(e){}}
 function save(){P.t=Date.now();saveLocal();if(remoteRef){clearTimeout(wTimer);wTimer=setTimeout(flush,1200)}}
 async function flush(){
@@ -412,10 +497,12 @@ function mergeDays(rd){
 function bump(w,ok){const b=box(w),n=ok?Math.min(5,b+1):0;P.boxes[w.id]=n;logDay(ok,b<MASTER&&n>=MASTER)}
 function soft(w){const b=box(w);P.boxes[w.id]=Math.max(0,b-1);logDay(false,false)}
 
-let SEL=new Set(LESSONS.map(l=>l.k));
-try{const s=JSON.parse(localStorage.getItem(LS+'-sel')||'null');if(Array.isArray(s)){const f=s.filter(k=>LESSONS.some(l=>l.k===k));if(f.length)SEL=new Set(f)}}catch(e){}
+let SEL=new Set(FOLDERS().map(f=>f.id));
+try{const s=JSON.parse(localStorage.getItem(LS+'-sel')||'null');if(Array.isArray(s)){const f=s.filter(k=>FOLDER(k));if(f.length)SEL=new Set(f)}}catch(e){}
 function saveSel(){try{localStorage.setItem(LS+'-sel',JSON.stringify([...SEL]))}catch(e){}}
-const pool=()=>WORDS.filter(w=>SEL.has(w.lesson));
+function fixSel(){for(const k of [...SEL]) if(!FOLDER(k)) SEL.delete(k);if(!SEL.size) FOLDERS().forEach(f=>SEL.add(f.id));saveSel()}
+/* selected folders; if they are still empty, practise everything */
+const pool=()=>{const p=WORDS.filter(w=>SEL.has(w.lesson));return p.length?p:WORDS};
 /* a word counts as learned once you answered it at least once (it then has an entry in P.boxes) */
 const learned=()=>pool().filter(w=>w.id in P.boxes);
 const smartPick=(list,n)=>list.map(w=>({w,k:box(w)+Math.random()*1.6})).sort((a,b)=>a.k-b.k).slice(0,n).map(x=>x.w);
@@ -446,11 +533,12 @@ async function initSync(){
     const j=await Promise.race([api('GET'),sleep(15000).then(()=>{throw new Error('timeout')})]);
     const r=j.data||null;
     mergeDays(r&&r.days);
+    if(r&&mergeLib(r.folders,r.words)) fixSel();
     if(r&&r.boxes&&(r.t||0)>(P.t||0)){P.boxes=r.boxes;P.t=r.t;saveLocal()}
     await remotePush();
     remoteRef=true;
     setSync('cloud');
-    if(view==='dict') render();
+    if(['dict','folders','folder'].includes(view)) render();
   }catch(e){remoteRef=null;setSync('local',String((e&&e.message)||'error'))}
 }
 initSync();
@@ -463,11 +551,12 @@ function syncHTML(){
   const m={nocfg:'הסנכרון עוד לא הוגדר.',timeout:'החיבור לשרת לקח יותר מדי זמן.',key:'הקוד האישי קצר מדי.',bad:'השרת החזיר שגיאה.'};
   return `<p class="sync warn">ההתקדמות נשמרת רק במכשיר הזה. ${esc(m[SYNC.why]||('לא הצלחתי להתחבר ('+SYNC.why+').'))} <button class="link" data-act="stats">להגדרות סנכרון</button></p>`;
 }
-function exportCode(){return btoa(JSON.stringify({v:1,b:P.boxes,d:P.days}))}
+function exportCode(){return btoa(unescape(encodeURIComponent(JSON.stringify({v:2,b:P.boxes,d:P.days,f:P.folders,w:P.words}))))}
 function importCode(txt){
   try{
-    const o=JSON.parse(atob(String(txt).trim()));
+    const o=JSON.parse(decodeURIComponent(escape(atob(String(txt).trim()))));
     if(!o||typeof o.b!=='object'||typeof o.d!=='object') throw 0;
+    if(mergeLib(o.f,o.w)) fixSel();
     for(const id of Object.keys(o.b)){if(WORDS.some(w=>w.id===id)) P.boxes[id]=Math.max(P.boxes[id]||0,Math.min(5,+o.b[id]||0))}
     mergeDays(o.d);save();
     return true;
@@ -475,24 +564,27 @@ function importCode(txt){
 }
 
 /* ===== State & render ===== */
-let SYNC={s:'checking',why:''},XMSG='';
-let view='home',heroId=null,heroOpen=false,QS=null,FC=null,M=null,DQ='',FC_DIR='ar',QUIZ_DIR='mix',ST_RANGE=7;
 function go(v){view=v;render();window.scrollTo(0,0)}
 function render(){
-  const map={home:homeHTML,quizSetup:quizSetupHTML,quiz:quizHTML,results:resultsHTML,cards:cardsHTML,cardsDone:cardsDoneHTML,match:matchHTML,dict:dictHTML,stats:statsHTML};
+  const map={home:homeHTML,quizSetup:quizSetupHTML,quiz:quizHTML,results:resultsHTML,cards:cardsHTML,cardsDone:cardsDoneHTML,match:matchHTML,dict:dictHTML,stats:statsHTML,add:addHTML,folders:foldersHTML,folder:folderHTML};
   $('#app').innerHTML=map[view]();
   if(view==='dict') bindDict();
 }
 function heroWord(){
   let w=WORDS.find(x=>x.id===heroId);
-  if(!w||!SEL.has(w.lesson)){w=smartPick(pool(),4)[Math.floor(Math.random()*4)]||pool()[0];heroId=w.id;heroOpen=false}
+  if(!w||!pool().includes(w)){w=smartPick(pool(),4)[Math.floor(Math.random()*4)]||pool()[0];heroId=w.id;heroOpen=false}
   return w;
 }
+function folderTile(F){
+  const ws=WORDS.filter(w=>w.lesson===F.id),m=ws.filter(w=>box(w)>=MASTER).length,on=SEL.has(F.id);
+  const pct=ws.length?Math.round(m/ws.length*100):0,lab=`${esc(F.name)}, ${m} מתוך ${ws.length} נקלטו`;
+  if(F.builtin) return `<button class="lesson ${on?'on':''}" aria-pressed="${on}" data-act="toggle" data-k="${F.id}" aria-label="${lab}"><span class="ll">${F.short}</span><span class="lc">${m}/${ws.length}</span><span class="bar"><i style="width:${pct}%"></i></span></button>`;
+  return `<button class="lesson ftile ${on?'on':''}" aria-pressed="${on}" data-act="toggle" data-k="${F.id}" aria-label="${lab}"><span class="fn">${esc(F.name)}</span><span class="lc">${FTYPE[F.type]||''} · ${m}/${ws.length}</span><span class="bar"><i style="width:${pct}%"></i></span></button>`;
+}
 function lessonTiles(){
-  return LESSONS.map(L=>{
-    const ws=WORDS.filter(w=>w.lesson===L.k),m=ws.filter(w=>box(w)>=MASTER).length,on=SEL.has(L.k);
-    return `<button class="lesson ${on?'on':''}" aria-pressed="${on}" data-act="toggle" data-k="${L.k}" aria-label="${LNAME(L.k)}, ${m} מתוך ${ws.length} נקלטו"><span class="ll">${L.letter}׳</span><span class="lc">${m}/${ws.length}</span><span class="bar"><i style="width:${Math.round(m/ws.length*100)}%"></i></span></button>`;
-  }).join('');
+  const mine=userFolders();
+  return `<div class="lessons">${FOLDERS().filter(f=>f.builtin).map(folderTile).join('')}</div>
+  <div class="lessons mine">${mine.map(folderTile).join('')}<button class="lesson addtile" data-act="new-folder">+ תיקייה חדשה</button></div>`;
 }
 function statLine(){
   const s=streakDays(),t=P.days[dayKey()];
@@ -501,7 +593,7 @@ function statLine(){
 function homeHTML(){
   const p=pool(),all=WORDS.length,mAll=WORDS.filter(w=>box(w)>=MASTER).length,hw=heroWord();
   return `
-  <header><h1>מילים בערבית</h1><p class="sub">אוצר המילים מהדף: חמישה שיעורים, ${all} מילים</p></header>
+  <header><h1>מילים בערבית</h1><p class="sub">${FOLDERS().length} תיקיות, ${all} מילים</p></header>
   <section class="hero" aria-label="מילה לחזרה">
     <p class="hero-k">מילה לחזרה</p>
     <div class="hero-in">
@@ -511,9 +603,12 @@ function homeHTML(){
     <div class="hero-row">${spk(hw.ar,'light')}<button class="ghost small" data-act="hero-next">מילה אחרת</button></div>
   </section>
   <section>
-    <h2>שיעורים לתרגול</h2>
-    <div class="lessons">${lessonTiles()}</div>
-    <p class="note">${p.length} מילים בתרגול. ${SEL.size<LESSONS.length?`<button class="link" data-act="sel-all">בחירת כל השיעורים</button>`:'הקישו על שיעור כדי להוציא אותו מהתרגול.'}</p>
+    <h2>תיקיות לתרגול</h2>
+    ${lessonTiles()}
+    <p class="note">${p.length} מילים בתרגול. ${SEL.size<FOLDERS().length?`<button class="link" data-act="sel-all">בחירת כל התיקיות</button>`:'הקישו על תיקייה כדי להוציא אותה מהתרגול.'} <button class="link" data-act="folders">ניהול תיקיות</button></p>
+  </section>
+  <section>
+    <button class="mode cam" data-act="add">${ICON_CAM}<div><b>הוספת מילים מצילום</b><span style="display:block">מצלמים דף מהשיעור והמילים נכנסות לתיקייה</span></div></button>
   </section>
   <section>
     <button class="mode primary" data-act="smart"><b>חזרה חכמה</b><span>10 שאלות מעורבות. המילים שעוד לא נקלטו מופיעות קודם.</span></button>
@@ -524,7 +619,7 @@ function homeHTML(){
       <button class="mode" data-act="plural"><b>צורות רבים</b><span>בוחרים את הרבים הנכון</span></button>
     </div>
     <button class="mode" data-act="stats"><b>קצב התקדמות</b><span>${statLine()}</span></button>
-    <button class="mode" data-act="dict" style="margin-top:10px"><b>מילון</b><span>כל המילים מהדף, עם חיפוש בעברית או בערבית</span></button>
+    <button class="mode" data-act="dict" style="margin-top:10px"><b>מילון</b><span>כל המילים, עם חיפוש בעברית או בערבית</span></button>
   </section>
   <section class="tips"><h2>שימו לב</h2><ul>${TIPS.map(t=>`<li>${arWrap(esc(t))}</li>`).join('')}</ul></section>
   <footer class="foot">
@@ -711,18 +806,268 @@ function matchTap(side,id){
 function dictHTML(){
   return `${titlebar('מילון')}
   <input class="search" type="search" placeholder="חיפוש בעברית או בערבית" value="${esc(DQ)}" aria-label="חיפוש מילה">
-  <div class="lessons" style="margin-top:12px">${lessonTiles()}</div>
+  <div style="margin-top:12px">${lessonTiles()}</div>
   <div class="dl" id="dl">${dictList()}</div>`;
+}
+function wordRow(w,editable){
+  return `<div class="row">${AR(w.ar)}<span class="he">${esc(w.he)}<small>${CAT[w.cat]}</small></span><span class="end"><span class="dots" aria-label="התקדמות ${box(w)} מתוך 5">${[0,1,2,3,4].map(i=>`<i class="${i<box(w)?'f':''}"></i>`).join('')}</span>${spk(w.ar,'mini')}${editable&&w.custom&&!w.base?`<button class="edit" data-act="w-edit" data-id="${w.id}">עריכה</button>`:''}</span></div>`;
 }
 function dictList(){
   const q=DQ.trim(),qb=bare(q);
   const match=w=>!q||w.he.includes(q)||(qb&&bare(w.ar).includes(qb));
-  const out=LESSONS.filter(L=>SEL.has(L.k)).map(L=>{
-    const ws=WORDS.filter(w=>w.lesson===L.k&&match(w));
+  const out=FOLDERS().filter(F=>SEL.has(F.id)).map(F=>{
+    const ws=WORDS.filter(w=>w.lesson===F.id&&match(w));
     if(!ws.length) return '';
-    return `<h3>${LNAME(L.k)}</h3><div class="group">${ws.map(w=>`<div class="row">${AR(w.ar)}<span class="he">${esc(w.he)}<small>${CAT[w.cat]}</small></span><span class="end"><span class="dots" aria-label="התקדמות ${box(w)} מתוך 5">${[0,1,2,3,4].map(i=>`<i class="${i<box(w)?'f':''}"></i>`).join('')}</span>${spk(w.ar,'mini')}</span></div>`).join('')}</div>`;
+    return `<h3>${esc(F.name)}</h3><div class="group">${ws.map(w=>wordRow(w,false)).join('')}</div>`;
   }).join('');
-  return out||`<p class="empty">לא נמצאה מילה כזו בשיעורים שנבחרו.</p>`;
+  return out||`<p class="empty">לא נמצאה מילה כזו בתיקיות שנבחרו.</p>`;
+}
+
+/* ===== Folders ===== */
+let FID=null,FMSG='',DLG=null;
+function foldersHTML(){
+  const row=F=>{const n=WORDS.filter(w=>w.lesson===F.id&&!w.base).length;
+    return `<button class="frow" data-act="open-folder" data-k="${F.id}"><b>${esc(F.name)}</b><span class="tchip ${F.type}">${FTYPE[F.type]}</span><small>${n} מילים</small></button>`};
+  const mine=userFolders();
+  return `${titlebar('תיקיות')}
+  <p class="note" style="margin-top:0">מחלקים את המילים לפי נושא, שיעור או תאריך. לכל תיקייה אפשר להוסיף מילים מצילום או ידנית.</p>
+  <button class="btn" data-act="new-folder">+ תיקייה חדשה</button>
+  <section><h2>התיקיות שלי</h2>${mine.length?mine.map(row).join(''):'<p class="note" style="margin-top:0">עוד אין תיקיות משלך.</p>'}</section>
+  <section><h2>השיעורים מהדף</h2>${FOLDERS().filter(f=>f.builtin).map(row).join('')}</section>
+  <button class="btn alt" data-act="home">למסך הבית</button>`;
+}
+function folderHTML(){
+  const F=FOLDER(FID);if(!F) return foldersHTML();
+  const ws=WORDS.filter(w=>w.lesson===F.id);
+  return `<div class="topbar"><button class="iconbtn" data-act="folders" aria-label="חזרה לתיקיות">${ICON_X}</button><h2>${esc(F.name)}</h2><span class="tchip ${F.type}">${FTYPE[F.type]}</span></div>
+  ${FMSG?`<div class="okmsg">${esc(FMSG)}</div>`:''}
+  <div class="acts">
+    <button class="btn" data-act="add" data-k="${F.id}">הוספה מצילום</button>
+    <button class="btn alt" data-act="w-new">הוספת מילה ידנית</button>
+    ${ws.length?`<button class="btn alt" data-act="f-practice">תרגול רק התיקייה הזו</button>`:''}
+    ${F.builtin?'':`<button class="btn alt" data-act="f-edit">שינוי שם או סוג</button>`}
+  </div>
+  ${ws.length?`<div class="dl"><div class="group">${ws.map(w=>wordRow(w,true)).join('')}</div></div>`:'<p class="empty">התיקייה ריקה. צלמו דף מהשיעור כדי למלא אותה.</p>'}
+  ${F.builtin?'':`<button class="btn alt" data-act="f-del" style="color:var(--rose);border-color:var(--rose);margin-top:22px">מחיקת התיקייה</button>`}`;
+}
+function typeChips(t){return `<div class="types" role="group" aria-label="סוג התיקייה">${Object.keys(FTYPE).map(k=>`<button type="button" data-act="pick-type" data-t="${k}" aria-pressed="${t===k}">${FTYPE[k]}</button>`).join('')}</div>`}
+function folderForm(t,name){
+  const ph={topic:'למשל: משפחה, צבעים, בית ספר',lesson:'למשל: שיעור 6',date:'התאריך של השיעור'}[t];
+  return `<label class="lbl">סוג</label>${typeChips(t)}
+  ${t==='date'?`<label class="lbl" for="ff-date">תאריך</label><input class="in" type="date" id="ff-date" dir="ltr">`:''}
+  <label class="lbl" for="ff-name">שם התיקייה</label><input class="in" id="ff-name" value="${esc(name)}" placeholder="${ph}">`;
+}
+const todayISO=()=>dayKey();
+function createFolder(name,type){
+  const f={id:uid('f'),name:name.trim(),type,t:Date.now()};
+  P.folders.push(f);SEL.add(f.id);saveSel();save();rebuild();
+  return f.id;
+}
+function folderDlg(id){
+  const F=id?FOLDER(id):null;
+  DLG={kind:'folder',id,type:F?F.type:'topic'};
+  drawFolderDlg(F?F.name:'');
+}
+function drawFolderDlg(name){
+  $('#dialog').innerHTML=`<div class="overlay" data-act="dlg-bg"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <h3 id="dlg-t">${DLG.id?'עריכת תיקייה':'תיקייה חדשה'}</h3>
+    ${folderForm(DLG.type,name)}
+    <p class="err" id="dlg-err" hidden>צריך לתת לתיקייה שם.</p>
+    <button class="btn" data-act="dlg-folder-save">שמירה</button><button class="btn alt" data-act="dlg-close">ביטול</button></div></div>`;
+  const d=$('#ff-date');if(d&&!name){d.value=todayISO();$('#ff-name').value=fmtDate(d.value)}
+  const n=$('#ff-name');n&&n.focus();
+}
+function wordDlg(id){
+  const w=id?P.words.find(x=>x.id===id):null;
+  DLG={kind:'word',id};
+  const cats=Object.keys(CAT).filter(k=>k!=='pl').map(k=>`<option value="${k}" ${(w?w.cat:'n')===k?'selected':''}>${CAT[k]}</option>`).join('');
+  const fs=FOLDERS().map(f=>`<option value="${f.id}" ${(w?w.f:FID)===f.id?'selected':''}>${esc(f.name)}</option>`).join('');
+  $('#dialog').innerHTML=`<div class="overlay" data-act="dlg-bg"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <h3 id="dlg-t">${w?'עריכת מילה':'מילה חדשה'}</h3>
+    <label class="lbl" for="wd-ar">בערבית</label><input class="in ar" id="wd-ar" dir="rtl" lang="ar" value="${esc(w?w.ar:'')}">
+    <label class="lbl" for="wd-he">תרגום</label><input class="in" id="wd-he" value="${esc(w?w.he:'')}">
+    <label class="lbl" for="wd-pl">צורת רבים (לא חובה)</label><input class="in ar" id="wd-pl" dir="rtl" lang="ar" value="${esc(w&&w.pl||'')}">
+    <div class="rv-2"><div><label class="lbl" for="wd-cat">סוג המילה</label><select class="in" id="wd-cat">${cats}</select></div>
+    <div><label class="lbl" for="wd-f">תיקייה</label><select class="in" id="wd-f">${fs}</select></div></div>
+    <p class="err" id="dlg-err" hidden>צריך למלא את המילה בערבית ואת התרגום.</p>
+    <button class="btn" data-act="dlg-word-save">שמירה</button>
+    ${w?`<button class="btn alt" data-act="dlg-word-del" style="color:var(--rose);border-color:var(--rose)">מחיקת המילה</button>`:''}
+    <button class="btn alt" data-act="dlg-close">ביטול</button></div></div>`;
+  $('#wd-ar').focus();
+}
+function confirmFolderDel(){
+  const F=FOLDER(FID),n=P.words.filter(w=>w.f===FID&&!w.del).length;
+  $('#dialog').innerHTML=`<div class="overlay" data-act="dlg-bg"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <h3 id="dlg-t">למחוק את "${esc(F.name)}"?</h3><p>${n?`גם ${n} המילים שבתיקייה יימחקו.`:'התיקייה ריקה.'}</p>
+    <button class="btn danger" data-act="dlg-folder-del">מחיקה</button><button class="btn alt" data-act="dlg-close">ביטול</button></div></div>`;
+}
+
+/* ===== Add words from a photo (Gemini vision) ===== */
+const GKEY='arabic-vocab-v1-gkey';
+let GEM='';try{GEM=localStorage.getItem(GKEY)||''}catch(e){}
+const GMODELS=['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash'];
+let ADD=null;
+function startAdd(folder){
+  let last='';try{last=localStorage.getItem(LS+'-lastf')||''}catch(e){}
+  const f=folder||(FOLDER(last)&&!FOLDER(last).builtin?last:'');
+  ADD={f:f||'new',ntype:'date',nname:fmtDate(todayISO()),imgs:[],busy:false,err:'',items:null,keyEdit:!GEM};
+  go('add');
+}
+function addHTML(){
+  const A=ADD;
+  if(A.busy) return `${titlebar('הוספת מילים')}<div class="busy"><div class="spin"></div>קורא את המילים מהתמונה…<br><small>זה לוקח בדרך כלל 10–30 שניות</small></div>`;
+  if(A.items) return reviewHTML();
+  const fs=FOLDERS().map(f=>`<option value="${f.id}" ${A.f===f.id?'selected':''}>${esc(f.name)}</option>`).join('');
+  const keyBox=A.keyEdit?`<div class="panel"><h3>חיבור לזיהוי תמונות (פעם אחת)</h3>
+    <p class="note" style="margin-top:0">הזיהוי נעשה עם Gemini של גוגל, בחינם. נכנסים ל-<a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, לוחצים Create API key, ומדביקים כאן. המפתח נשמר רק במכשיר הזה.</p>
+    <input class="in" id="gkey" dir="ltr" placeholder="AIza…" value="${esc(GEM)}" style="margin-top:10px">
+    <button class="btn" data-act="gkey-save">שמירת המפתח</button></div>`:'';
+  return `${titlebar('הוספת מילים מצילום')}
+  ${keyBox}
+  <div class="panel"><h3>לאיזו תיקייה?</h3>
+    <select class="in" id="add-f" style="margin-top:6px"><option value="new" ${A.f==='new'?'selected':''}>+ תיקייה חדשה</option>${fs}</select>
+    ${A.f==='new'?`<div id="add-new">${folderForm(A.ntype,A.nname)}</div>`:''}
+  </div>
+  <div class="panel"><h3>צילום הדף</h3>
+    <p class="note" style="margin-top:0">צלמו את דף המילים ישר ובאור טוב. אפשר להוסיף כמה תמונות.</p>
+    <div class="acts" style="margin-bottom:0">
+      <label class="btn filebtn">צילום<input type="file" accept="image/*" capture="environment" id="ph-cam"></label>
+      <label class="btn alt filebtn">מהגלריה<input type="file" accept="image/*" multiple id="ph-gal"></label>
+    </div>
+    ${A.imgs.length?`<div class="shots">${A.imgs.map((m,i)=>`<div><img src="${m.thumb}" alt="תמונה ${i+1}"><button data-act="ph-rm" data-i="${i}" aria-label="הסרת התמונה">×</button></div>`).join('')}</div>`:''}
+  </div>
+  ${A.err?`<div class="err">${esc(A.err)}</div>`:''}
+  <button class="btn" data-act="ph-go" ${A.imgs.length?'':'disabled style="opacity:.45"'}>זיהוי המילים</button>
+  ${!A.keyEdit?`<p class="note"><button class="link" data-act="gkey-edit">החלפת מפתח Gemini</button></p>`:''}`;
+}
+function reviewHTML(){
+  const A=ADD,n=A.items.filter(x=>x.on).length;
+  const cats=c=>Object.keys(CAT).filter(k=>k!=='pl').map(k=>`<option value="${k}" ${c===k?'selected':''}>${CAT[k]}</option>`).join('');
+  const dest=A.f==='new'?(A.nname||'תיקייה חדשה'):LNAME(A.f);
+  return `${titlebar('בדיקת המילים')}
+  <p class="note" style="margin-top:0">נמצאו ${A.items.length} מילים. בדקו ותקנו לפני השמירה, והורידו את הסימון ממה שלא צריך. הן ייכנסו לתיקייה <b>${esc(dest)}</b>.</p>
+  ${A.items.map((it,i)=>`<div class="rv ${it.on?'':'off'}" id="rv${i}">
+    <input type="checkbox" data-rv="on" data-i="${i}" ${it.on?'checked':''} aria-label="להוסיף את המילה">
+    <div class="rv-f">
+      <input class="in ar" dir="rtl" lang="ar" data-rv="ar" data-i="${i}" value="${esc(it.ar)}" aria-label="בערבית">
+      <input class="in" data-rv="he" data-i="${i}" value="${esc(it.he)}" aria-label="תרגום">
+      <div class="rv-2"><select class="in" data-rv="cat" data-i="${i}" aria-label="סוג המילה">${cats(it.cat)}</select>
+      <input class="in ar" dir="rtl" lang="ar" data-rv="pl" data-i="${i}" value="${esc(it.pl)}" placeholder="רבים" aria-label="צורת רבים"></div>
+      ${it.dup?'<small class="dup">המילה כבר קיימת באפליקציה</small>':''}
+    </div></div>`).join('')}
+  <div class="sticky"><button class="btn" data-act="rv-save" id="rv-save">הוספת ${n} מילים</button></div>
+  <button class="btn alt" data-act="rv-back">חזרה לתמונות</button>`;
+}
+function readImg(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{
+      const s=Math.min(1,2000/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      const t=document.createElement('canvas'),ts=160/Math.max(c.width,c.height);
+      t.width=Math.round(c.width*ts);t.height=Math.round(c.height*ts);t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+      res({mime:'image/jpeg',data:c.toDataURL('image/jpeg',.88).split(',')[1],thumb:t.toDataURL('image/jpeg',.7)});
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('img'))};
+    img.src=url;
+  });
+}
+const OCR_PROMPT=`These photos are pages from an Arabic vocabulary lesson for Hebrew speakers (Literary/Modern Standard Arabic).
+Extract every Arabic vocabulary item that appears. Return ONLY a JSON array, each item:
+{"ar": the Arabic word or short phrase exactly as written, keeping the vowel marks (harakat) that appear in the photo,
+ "he": its Hebrew translation as written on the page; if the page has no translation, translate it into Hebrew yourself,
+ "cat": one of n (noun), adj (adjective), v (verb), pron (pronoun), prep (preposition), q (question word), conj (conjunction), alt (or-word), voc (vocative), neg (negation), cond (condition word), adv (adverb),
+ "pl": the plural form if the page shows one (often after "ר׳" or "ج"), otherwise "",
+ "note": a short Hebrew note only if the page itself has one for this word, otherwise ""}
+Do not list a plural as a separate item; put it in "pl". Skip titles, instructions, example sentences and page numbers.
+Keep the order of the page. If there are no Arabic words, return [].`;
+async function gemini(imgs){
+  const parts=[{text:OCR_PROMPT},...imgs.map(m=>({inline_data:{mime_type:m.mime,data:m.data}}))];
+  let last='';
+  for(const model of GMODELS){
+    let r;
+    try{
+      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',
+        headers:{'Content-Type':'application/json','x-goog-api-key':GEM},
+        body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:0.1,responseMimeType:'application/json'}})});
+    }catch(e){throw new Error('net')}
+    const j=await r.json().catch(()=>({}));
+    if(r.status===404){last='model';continue}
+    if(!r.ok){
+      const msg=(j.error&&j.error.message)||'';
+      if(r.status===429) throw new Error('quota');
+      if(r.status===400&&/api key/i.test(msg)||r.status===403) throw new Error('key');
+      throw new Error(msg||('http '+r.status));
+    }
+    const txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+    const arr=JSON.parse(txt.replace(/^```(?:json)?|```$/g,''));
+    if(!Array.isArray(arr)) throw new Error('format');
+    return arr;
+  }
+  throw new Error(last||'model');
+}
+async function runOCR(){
+  const A=ADD;A.busy=true;A.err='';render();
+  try{
+    const arr=await gemini(A.imgs);
+    const seen=new Set();
+    A.items=arr.map(x=>({ar:String(x.ar||'').trim(),he:String(x.he||'').trim(),cat:CAT[x.cat]&&x.cat!=='pl'?x.cat:'n',pl:String(x.pl||'').trim(),note:String(x.note||'').trim()}))
+      .filter(x=>x.ar&&/[؀-ۿ]/.test(x.ar))
+      .filter(x=>{const k=bare(x.ar)+'|'+x.he;if(seen.has(k))return false;seen.add(k);return true})
+      .map(x=>{const dup=WORDS.some(w=>!w.base&&bare(w.ar)===bare(x.ar)&&heTokens(w.he).some(t=>heTokens(x.he).includes(t)));return {...x,dup,on:!dup}});
+    if(!A.items.length){A.items=null;A.err='לא מצאתי מילים בערבית בתמונה. נסו לצלם שוב, קרוב יותר ובאור טוב.'}
+  }catch(e){
+    const m={net:'אין חיבור לאינטרנט, או שהבקשה נחסמה. נסו שוב.',quota:'הגעתם למכסה החינמית של Gemini לרגע. חכו דקה ונסו שוב.',key:'המפתח של Gemini לא תקין. בדקו אותו והדביקו שוב.',model:'שירות הזיהוי לא זמין כרגע. נסו שוב מאוחר יותר.'};
+    A.err=m[e.message]||('הזיהוי נכשל: '+e.message);
+    if(e.message==='key') A.keyEdit=true;
+  }
+  A.busy=false;
+  if(view==='add') render();
+}
+function saveReview(){
+  const A=ADD,list=A.items.filter(x=>x.on&&x.ar.trim()&&x.he.trim());
+  if(!list.length) return;
+  let f=A.f;
+  if(f==='new') f=createFolder(A.nname||fmtDate(todayISO())||'תיקייה חדשה',A.ntype);
+  const t=Date.now();
+  list.forEach((x,i)=>P.words.push({id:uid('u')+i,f,ar:x.ar.trim(),he:x.he.trim(),cat:x.cat,pl:x.pl.trim(),note:x.note,t}));
+  SEL.add(f);saveSel();
+  try{localStorage.setItem(LS+'-lastf',f)}catch(e){}
+  save();rebuild();
+  ADD=null;FID=f;FMSG=`נוספו ${list.length} מילים לתיקייה.`;
+  go('folder');
+}
+/* keep form values when the add screen re-renders */
+function readAddForm(){
+  if(!ADD) return;
+  const n=$('#ff-name');if(n) ADD.nname=n.value;
+}
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='ph-cam'||t.id==='ph-gal'){
+    readAddForm();
+    const files=[...(t.files||[])];
+    for(const f of files){try{ADD.imgs.push(await readImg(f))}catch(err){ADD.err='לא הצלחתי לפתוח את אחת התמונות.'}}
+    if(files.length) ADD.err=ADD.err&&ADD.imgs.length?ADD.err:'';
+    render();return;
+  }
+  if(t.id==='add-f'){readAddForm();ADD.f=t.value;render();return}
+  if(t.id==='ff-date'){const n=$('#ff-name');if(n){n.value=fmtDate(t.value);if(ADD&&view==='add')ADD.nname=n.value}return}
+  if(t.dataset&&t.dataset.rv) onReview(t);
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.rv) onReview(t);
+  if(t.id==='ff-name'&&ADD&&view==='add') ADD.nname=t.value;
+});
+function onReview(t){
+  const it=ADD&&ADD.items&&ADD.items[+t.dataset.i];if(!it) return;
+  const f=t.dataset.rv;
+  if(f==='on'){it.on=t.checked;const r=$('#rv'+t.dataset.i);r&&r.classList.toggle('off',!it.on);
+    const b=$('#rv-save');if(b) b.textContent=`הוספת ${ADD.items.filter(x=>x.on).length} מילים`}
+  else it[f]=t.value;
 }
 function bindDict(){
   const inp=$('.search');
@@ -801,7 +1146,53 @@ document.addEventListener('click',e=>{
   switch(a){
     case 'home':QS=null;go('home');break;
     case 'toggle':{const k=el.dataset.k;if(SEL.has(k)){if(SEL.size>1)SEL.delete(k)}else SEL.add(k);saveSel();render();break}
-    case 'sel-all':LESSONS.forEach(l=>SEL.add(l.k));saveSel();render();break;
+    case 'sel-all':FOLDERS().forEach(f=>SEL.add(f.id));saveSel();render();break;
+    case 'folders':FMSG='';go('folders');break;
+    case 'open-folder':FID=el.dataset.k;FMSG='';go('folder');break;
+    case 'new-folder':folderDlg(null);break;
+    case 'f-edit':folderDlg(FID);break;
+    case 'f-del':confirmFolderDel();break;
+    case 'f-practice':SEL=new Set([FID]);saveSel();startCards();break;
+    case 'w-new':wordDlg(null);break;
+    case 'w-edit':wordDlg(el.dataset.id);break;
+    case 'pick-type':{
+      const t=el.dataset.t,n=$('#ff-name'),name=n?n.value:'';
+      if(DLG&&DLG.kind==='folder'&&$('#dialog').innerHTML){DLG.type=t;drawFolderDlg(t==='date'&&!name?'':name)}
+      else if(ADD){ADD.ntype=t;ADD.nname=t==='date'&&!name?fmtDate(todayISO()):name;render()}
+      break}
+    case 'dlg-folder-save':{
+      const n=$('#ff-name').value.trim();
+      if(!n){$('#dlg-err').hidden=false;break}
+      if(DLG.id){const f=P.folders.find(x=>x.id===DLG.id);f.name=n;f.type=DLG.type;f.t=Date.now();save()}
+      else{FID=createFolder(n,DLG.type);FMSG='';}
+      $('#dialog').innerHTML='';DLG=null;
+      if(view==='add'){ADD.f=FID;render()}else go('folder');
+      break}
+    case 'dlg-folder-del':{
+      const t=Date.now();
+      const f=P.folders.find(x=>x.id===FID);if(f){f.del=1;f.t=t}
+      P.words.forEach(w=>{if(w.f===FID&&!w.del){w.del=1;w.t=t}});
+      save();rebuild();fixSel();$('#dialog').innerHTML='';go('folders');break}
+    case 'dlg-word-save':{
+      const ar=$('#wd-ar').value.trim(),he=$('#wd-he').value.trim();
+      if(!ar||!he){$('#dlg-err').hidden=false;break}
+      const v={ar,he,pl:$('#wd-pl').value.trim(),cat:$('#wd-cat').value,f:$('#wd-f').value,t:Date.now()};
+      if(DLG.id) Object.assign(P.words.find(x=>x.id===DLG.id),v);
+      else P.words.push({id:uid('u'),note:'',...v});
+      save();rebuild();$('#dialog').innerHTML='';DLG=null;FMSG='';render();break}
+    case 'dlg-word-del':{const w=P.words.find(x=>x.id===DLG.id);if(w){w.del=1;w.t=Date.now()}save();rebuild();$('#dialog').innerHTML='';DLG=null;FMSG='';render();break}
+    case 'add':startAdd(el.dataset.k||'');break;
+    case 'gkey-save':{const v=$('#gkey').value.trim();GEM=v;try{localStorage.setItem(GKEY,v)}catch(e){}readAddForm();ADD.keyEdit=!v;ADD.err='';render();break}
+    case 'gkey-edit':readAddForm();ADD.keyEdit=true;render();break;
+    case 'ph-rm':readAddForm();ADD.imgs.splice(+el.dataset.i,1);render();break;
+    case 'ph-go':
+      readAddForm();
+      if(!GEM){ADD.keyEdit=true;ADD.err='קודם מדביקים את המפתח של Gemini.';render();break}
+      if(ADD.f==='new'&&!ADD.nname.trim()){ADD.err='צריך לתת שם לתיקייה החדשה.';render();break}
+      if(ADD.imgs.length) runOCR();
+      break;
+    case 'rv-save':saveReview();break;
+    case 'rv-back':ADD.items=null;render();break;
     case 'hero-open':heroOpen=true;render();break;
     case 'hero-next':{const cur=heroId;const c=smartPick(pool().filter(w=>w.id!==cur),5);heroId=(c[Math.floor(Math.random()*c.length)]||pool()[0]).id;heroOpen=false;render();break}
     case 'smart':startQuiz(smartPick(pool(),10),w=>w.pl&&Math.random()<.3?'pl':randDir(),'חזרה חכמה');break;
@@ -842,11 +1233,11 @@ document.addEventListener('click',e=>{
     case 'reset':confirmReset();break;
     case 'dlg-close':$('#dialog').innerHTML='';break;
     case 'dlg-bg':if(e.target===el)$('#dialog').innerHTML='';break;
-    case 'dlg-reset':P={boxes:{},days:{},t:0};save();$('#dialog').innerHTML='';render();break;
+    case 'dlg-reset':P.boxes={};P.days={};save();$('#dialog').innerHTML='';render();break;
   }
 });
 document.addEventListener('keydown',e=>{
-  if(e.target.matches&&e.target.matches('input')) return;
+  if(e.target.matches&&e.target.matches('input,select,textarea')) return;
   if($('#dialog').innerHTML&&e.key==='Escape'){$('#dialog').innerHTML='';return}
   if(view==='quiz'){
     if(/^[1-4]$/.test(e.key)&&!QS.locked){answer(+e.key-1)}
