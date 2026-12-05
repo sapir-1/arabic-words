@@ -61,6 +61,13 @@ section{margin-top:28px}
 .arch{flex:none;width:158px;aspect-ratio:4/5;border-radius:999px 999px 18px 18px;overflow:hidden;border:2px solid var(--gold);box-shadow:0 0 0 5px rgba(201,162,39,.16),0 18px 30px -14px rgba(0,0,0,.6);background:var(--night-2)}
 .arch img,.arch video{width:100%;height:100%;object-fit:cover;object-position:50% 70%;display:block}
 .arch img{animation:float 6s ease-in-out infinite}
+.kiss-him{position:relative;display:inline-block;width:104px;height:104px;flex:none}
+.kiss-him .kh-face{display:block;overflow:hidden;padding:0}
+.kiss-him .kh-face img{width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 75%;animation:mwah 1.1s var(--ease) both}
+.kiss-him .kh-heart{position:absolute;left:44px;top:58px;width:22px;height:20px;opacity:0;animation:kh-fly 1.25s ease-out .2s both;pointer-events:none}
+@keyframes mwah{0%{transform:scale(1)}22%{transform:scale(1.07) translateY(2px)}34%{transform:scale(.95,1.05) translateY(-1px)}50%{transform:scale(1.04)}70%,100%{transform:scale(1)}}
+@keyframes kh-fly{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:scale(1.15)}30%{transform:scale(1)}100%{opacity:0;transform:translate(46px,-58px) rotate(18deg) scale(1.25)}}
+.all-btn{margin-bottom:14px}
 .kiss{width:104px;height:104px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);box-shadow:0 0 0 5px rgba(201,162,39,.15);background:#EEEBE5;animation:hop .6s var(--ease)}
 @keyframes float{50%{transform:translateY(-3px)}}
 .home-top .tt{padding-bottom:4px}
@@ -464,6 +471,8 @@ const ICON_DN='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true
 const spk=(text,cls='')=>`<button class="spk ${cls}" data-say="${esc(text)}" aria-label="השמעה">${ICON_SPK}</button>`;
 const PG=(name,cls='',alt='')=>`<img class="pg ${cls}" src="${IMG[name]||''}" alt="${esc(alt)}" ${alt?'':'aria-hidden="true"'} loading="lazy" decoding="async" onerror="this.remove()">`;
 const STAR='<svg viewBox="0 0 52 52" aria-hidden="true"><g fill="#F5E9C6" stroke="#C9A227" stroke-width="1.4" stroke-linejoin="round"><rect x="11" y="11" width="30" height="30" rx="3"/><rect x="11" y="11" width="30" height="30" rx="3" transform="rotate(45 26 26)"/></g><circle cx="26" cy="26" r="13" fill="#FFFCF6" stroke="#C9A227" stroke-width="1"/></svg>';
+/* his kiss: his head leans in, a heart leaves the beak and floats up (her kiss is the video) */
+const KISS_HIM=()=>`<span class="kiss-him" aria-hidden="true"><span class="kiss kh-face"><img src="${IMG['head-him.webp']}" alt=""></span><svg class="kh-heart" viewBox="0 0 32 29"><path d="M16 28C7 21 1 15.5 1 9 1 4.5 4.5 1 9 1c3 0 5.5 1.6 7 4 1.5-2.4 4-4 7-4 4.5 0 8 3.5 8 8 0 6.5-6 12-15 19z" fill="#E0303B"/><path d="M8 6.5c-1.6.5-2.8 2-3 3.8" stroke="#fff" stroke-opacity=".55" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span>`;
 const arNum=n=>Number(n).toLocaleString('ar-EG');
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function fmtDate(s){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?`${+m[3]}.${+m[2]}.${m[1]}`:''}
@@ -575,7 +584,9 @@ function bump(w,ok){const b=box(w),n=ok?Math.min(5,b+1):0;P.boxes[w.id]=n;logDay
 function soft(w){const b=box(w);P.boxes[w.id]=Math.max(0,b-1);logDay(false,false)}
 
 /* everything inside a lesson works only on that lesson's words */
-const pool=()=>WORDS.filter(w=>w.lesson===CUR);
+/* CUR===ALL is the practice-everything view: every word from every lesson */
+const ALL='__all';
+const pool=()=>CUR===ALL?WORDS.slice():WORDS.filter(w=>w.lesson===CUR);
 const lessonWords=k=>WORDS.filter(w=>w.lesson===k);
 /* a word counts as learned once you answered it at least once (it then has an entry in P.boxes) */
 const learned=()=>pool().filter(w=>w.id in P.boxes);
@@ -640,7 +651,7 @@ function importCode(txt){
 /* ===== State & render ===== */
 function go(v){view=v;render();window.scrollTo(0,0)}
 function render(){
-  if(view!=='home'&&view!=='stats'&&view!=='add'&&!LESSON(CUR)) view='home';
+  if(view!=='home'&&view!=='stats'&&view!=='add'&&CUR!==ALL&&!LESSON(CUR)) view='home';
   const map={home:homeHTML,lesson:lessonHTML,quizSetup:quizSetupHTML,quiz:quizHTML,results:resultsHTML,cards:cardsHTML,cardsDone:cardsDoneHTML,match:matchHTML,dict:dictHTML,stats:statsHTML,add:addHTML};
   const oldV=$('.arch video');
   $('#app').innerHTML=`<div class="view">${map[view]()}</div>`;
@@ -687,6 +698,7 @@ function homeHTML(){
   </header>
   <section>
     <div class="sec-head"><h2>השיעורים שלי</h2><img src="${IMG['penguin-lessons.webp']}" alt="" aria-hidden="true" decoding="async"></div>
+    ${all&&L.length>1?`<button class="mode primary all-btn" data-act="open-all">${PG('penguin-teach.webp')}<b>תרגול על כל המילים</b><span>${all} מילים מכל ${L.length} השיעורים</span></button>`:''}
     <div class="lessons-list">${L.map((F,i)=>lessonCard(F,i,L.length)).join('')}</div>
     <button class="btn alt" data-act="l-new">+ שיעור חדש</button>
   </section>
@@ -705,15 +717,15 @@ function heroWord(){
   return w;
 }
 function lessonHTML(){
-  const F=LESSON(CUR),p=pool(),m=p.filter(w=>box(w)>=MASTER).length,hw=heroWord();
-  const tips=p.filter(w=>w.note).map(w=>w.note);
+  const isAll=CUR===ALL,F=isAll?{name:'כל המילים'}:LESSON(CUR),p=pool(),m=p.filter(w=>box(w)>=MASTER).length,hw=heroWord();
+  const tips=isAll?[]:p.filter(w=>w.note).map(w=>w.note);
   const add=`<section><h2>הוספת מילים</h2><div class="grid2">
       <button class="mode cam" data-act="add">${ICON_CAM}<div><b>מצילום</b><span>מצלמים את הדף</span></div></button>
       <button class="mode" data-act="w-new"><b>ידנית</b><span>מילה אחת בכל פעם</span></button>
     </div></section>`;
   const band=`<header class="band">
-    <div class="lhead"><button class="iconbtn" data-act="home" aria-label="חזרה לרשימת השיעורים">${ICON_BACK}</button><h1>${esc(F.name)}</h1><button class="edit" data-act="l-edit">עריכה</button></div>
-    <div class="lmeta">${p.length} מילים${F.d?` · ${fmtDate(F.d)}`:''}${p.length?` · נקלטו ${m}`:''}${p.length?`<span class="bar"><i style="width:${Math.round(m/p.length*100)}%"></i></span>`:''}</div>
+    <div class="lhead"><button class="iconbtn" data-act="home" aria-label="חזרה לרשימת השיעורים">${ICON_BACK}</button><h1>${esc(F.name)}</h1>${isAll?'':'<button class="edit" data-act="l-edit">עריכה</button>'}</div>
+    <div class="lmeta">${isAll?`${lessons().length} שיעורים · `:''}${p.length} מילים${F.d?` · ${fmtDate(F.d)}`:''}${p.length?` · נקלטו ${m}`:''}${p.length?`<span class="bar"><i style="width:${Math.round(m/p.length*100)}%"></i></span>`:''}</div>
     ${p.length?`<div class="hero" aria-label="מילה לחזרה">
       <div class="hero-in">
         <img class="peek" src="${IMG['head-her.webp']}" alt="" aria-hidden="true">
@@ -729,18 +741,18 @@ function lessonHTML(){
   <button class="btn alt danger-alt" data-act="l-del">מחיקת השיעור</button>`;
   return `${band}
   <section>
-    <button class="mode primary" data-act="smart">${PG('penguin-teach.webp')}<b>חזרה חכמה</b><span>10 שאלות. המילים שעוד לא נקלטו קודם.</span></button>
+    <button class="mode primary" data-act="smart">${PG('penguin-teach.webp')}<b>חזרה חכמה</b><span>10 שאלות. המילים שעוד לא נקלטו קודם${isAll?', מכל השיעורים':''}.</span></button>
     <div class="grid2">
       <button class="mode" data-act="cards"><b>כרטיסיות</b><span>הופכים ובודקים</span><i class="kufi" lang="ar" aria-hidden="true">بطاقات</i></button>
-      <button class="mode" data-act="quiz-setup"><b>חידון</b><span>ארבע תשובות</span><i class="kufi" lang="ar" aria-hidden="true">اختبار</i></button>
+      <button class="mode" data-act="quiz-setup"><b>חידון</b><span>${isAll?`כל ${p.length} המילים`:'ארבע תשובות'}</span><i class="kufi" lang="ar" aria-hidden="true">اختبار</i></button>
       <button class="mode" data-act="match"><b>התאמה</b><span>מילה ותרגום</span><i class="kufi" lang="ar" aria-hidden="true">توصيل</i></button>
       ${p.some(w=>w.pl)?`<button class="mode" data-act="plural"><b>צורות רבים</b><span>בוחרים את הרבים</span><i class="kufi" lang="ar" aria-hidden="true">جمع</i></button>`:''}
     </div>
-    <button class="mode" data-act="dict"><b>המילים בשיעור</b><span>חיפוש, השמעה ועריכה</span><i class="kufi" lang="ar" aria-hidden="true">قاموس</i></button>
+    <button class="mode" data-act="dict"><b>${isAll?'כל המילים':'המילים בשיעור'}</b><span>חיפוש, השמעה ועריכה</span><i class="kufi" lang="ar" aria-hidden="true">قاموس</i></button>
   </section>
-  ${add}
+  ${isAll?'':add}
   ${tips.length?`<section class="tips"><h2>שימו לב</h2><ul>${tips.map(t=>`<li>${arWrap(esc(t))}</li>`).join('')}</ul></section>`:''}
-  <button class="btn alt danger-alt" data-act="l-del">מחיקת השיעור</button>`;
+  ${isAll?'':'<button class="btn alt danger-alt" data-act="l-del">מחיקת השיעור</button>'}`;
 }
 
 /* ===== Quiz ===== */
@@ -778,13 +790,13 @@ function startQuiz(words,typeFn,label){
   go('quiz');
 }
 function quizSetupHTML(){
-  const n=learned().length,tot=pool().length;
+  const isAll=CUR===ALL,n=isAll?pool().length:learned().length,tot=pool().length;
   if(!n) return `${titlebar('חידון')}
   <div class="empty">${PG('penguin-teach.webp','mid')}<p>עוד לא למדת מילים בשיעור הזה. התחילו בכרטיסיות או בחזרה חכמה, ומילים שתענו עליהן יצטרפו לחידון.</p></div>
   <button class="btn" data-act="cards">לכרטיסיות</button>
   <button class="btn alt" data-act="smart">חזרה חכמה</button>`;
   return `${titlebar('חידון')}
-  <p class="note" style="margin-top:0">למדת ${n} מתוך ${tot} המילים בשיעור. החידון כולל את כולן, ואחר כך חוזרים רק על מה שטעיתם בו. מה לשאול?</p>
+  <p class="note" style="margin-top:0">${isAll?`החידון כולל את כל ${tot} המילים מכל השיעורים, בסדר אקראי,`:`למדת ${n} מתוך ${tot} המילים בשיעור. החידון כולל את כולן,`} ואחר כך חוזרים רק על מה שטעיתם בו. מה לשאול?</p>
   <div class="opts">
     <button class="opt" data-act="quiz-go" data-dir="ar"><span>מילה בערבית, בוחרים תרגום</span></button>
     <button class="opt" data-act="quiz-go" data-dir="he"><span>מילה בעברית, בוחרים בערבית</span></button>
@@ -813,7 +825,7 @@ function answer(i){
   const btns=[...document.querySelectorAll('.opt')];
   btns.forEach(b=>b.disabled=true);
   btns[q.ans].classList.add('ok');
-  if(ok){S.streak++;const kiss=!REDUCE;$('#after').innerHTML=`<div class="cheer">${kiss?`<video class="kiss" src="${VID.kiss}" autoplay muted playsinline preload="auto" aria-hidden="true"></video>`:PG('penguin-correct.webp','tiny')}<span>${S.streak>=3?`${S.streak} ברצף!`:'נכון!'}</span></div>`;const kv=$('.kiss');kv&&kv.play&&kv.play().catch(()=>{});setTimeout(nextQ,kiss?1700:800);return}
+  if(ok){S.streak++;const kiss=!REDUCE,him=S.i%2===0;$('#after').innerHTML=`<div class="cheer">${!kiss?PG('penguin-correct.webp','tiny'):him?KISS_HIM():`<video class="kiss" src="${VID.kiss}" autoplay muted playsinline preload="auto" aria-hidden="true"></video>`}<span>${S.streak>=3?`${S.streak} ברצף!`:'נכון!'}</span></div>`;const kv=$('.kiss');kv&&kv.play&&kv.play().catch(()=>{});setTimeout(nextQ,kiss?1700:800);return}
   S.streak=0;
   btns[i].classList.add('bad');
   const w=q.w,shown=q.type==='pl'?`${AR(w.ar)} ברבים: ${AR(w.pl)}`:`${AR(w.ar)} = ${esc(w.he)}`;
@@ -920,11 +932,11 @@ function wordRow(w){
 }
 function dictHTML(){
   const msg=LMSG;LMSG='';
-  return `${titlebar('המילים בשיעור')}
+  return `${titlebar(CUR===ALL?'כל המילים':'המילים בשיעור')}
   ${msg?`<div class="okmsg" style="margin:0 0 12px">${esc(msg)}</div>`:''}
   <input class="search" type="search" placeholder="חיפוש בעברית או בערבית" value="${esc(DQ)}" aria-label="חיפוש מילה">
   <div class="dl" id="dl">${dictList()}</div>
-  <button class="btn alt" data-act="w-new">+ הוספת מילה</button>`;
+  ${CUR===ALL?'':'<button class="btn alt" data-act="w-new">+ הוספת מילה</button>'}`;
 }
 function dictList(){
   const q=DQ.trim(),qb=bare(q);
@@ -1222,7 +1234,8 @@ document.addEventListener('click',e=>{
   const a=el.dataset.act;
   switch(a){
     case 'home':QS=null;CUR=null;go('home');break;
-    case 'back':QS=null;go(LESSON(CUR)?'lesson':'home');break;
+    case 'back':QS=null;go(CUR===ALL||LESSON(CUR)?'lesson':'home');break;
+    case 'open-all':CUR=ALL;heroId=null;heroOpen=false;go('lesson');break;
     case 'open':CUR=el.dataset.k;heroId=null;heroOpen=false;go('lesson');break;
     case 'l-up':moveLesson(el.dataset.k,-1);break;
     case 'l-down':moveLesson(el.dataset.k,1);break;
@@ -1254,7 +1267,7 @@ document.addEventListener('click',e=>{
     case 'hero-next':{const cur=heroId;const c=smartPick(pool().filter(w=>w.id!==cur),5);heroId=(c[Math.floor(Math.random()*c.length)]||pool()[0]).id;heroOpen=false;render();break}
     case 'smart':startQuiz(smartPick(pool(),10),w=>w.pl&&Math.random()<.3?'pl':randDir(),'חזרה חכמה');break;
     case 'quiz-setup':go('quizSetup');break;
-    case 'quiz-go':{QUIZ_DIR=el.dataset.dir;const ws=shuffle(learned());if(!ws.length){go('quizSetup');break}startQuiz(ws,()=>QUIZ_DIR==='mix'?randDir():QUIZ_DIR,'חידון');break}
+    case 'quiz-go':{QUIZ_DIR=el.dataset.dir;const ws=shuffle(CUR===ALL?pool():learned());if(!ws.length){go('quizSetup');break}startQuiz(ws,()=>QUIZ_DIR==='mix'?randDir():QUIZ_DIR,'חידון');break}
     case 'plural':{const ws=pool().filter(w=>w.pl);startQuiz(smartPick(ws,Math.min(10,ws.length)),()=>'pl','צורות רבים');break}
     case 'retry-miss':{const miss=[...new Map(QS.res.filter(x=>!x.ok).map(x=>[x.w.id,x.w])).values()];startQuiz(shuffle(miss),randDir,'תרגול טעויות');break}
     case 'ans':answer(+el.dataset.i);break;
