@@ -951,7 +951,7 @@ function makeQ(w,type){
 const randDir=()=>Math.random()<.5?'ar':'he';
 function startQuiz(words,typeFn,label){
   if(!words.length) return;
-  QS={qs:words.map(w=>makeQ(w,typeFn(w))),i:0,res:[],streak:0,locked:false,label};
+  QS={qs:words.map(w=>makeQ(w,typeFn(w))),i:0,res:[],streak:0,locked:false,label,need:{}};
   go('quiz');
 }
 function quizSetupHTML(){
@@ -986,11 +986,14 @@ function answer(i){
   const S=QS;if(S.locked) return;S.locked=true;
   const q=S.qs[S.i],ok=i===q.ans;
   S.res.push({w:q.w,ok});
+  {const id=q.w.id+'|'+q.type,again=gap=>S.qs.splice(Math.min(S.i+gap,S.qs.length),0,makeQ(q.w,q.type));
+   if(!ok){S.need[id]=2;again(3)}
+   else if(S.need[id]){S.need[id]--;if(S.need[id]>0)again(4)}}
   if(q.type==='pl'){ if(!ok) soft(q.w); else logDay(true,false); } else bump(q.w,ok);
   const btns=[...document.querySelectorAll('.opt')];
   btns.forEach(b=>b.disabled=true);
   btns[q.ans].classList.add('ok');
-  if(ok){S.streak++;const kiss=!REDUCE;$('#after').innerHTML=`<div class="cheer">${!kiss?PG('penguin-correct.webp','tiny'):`<video class="kiss" src="${VID.kissHim}" autoplay muted playsinline preload="auto" aria-hidden="true"></video>`}<span>${S.streak>=3?`${S.streak} ברצף!`:'נכון!'}</span></div>`;const kv=$('.kiss');kv&&kv.play&&kv.play().catch(()=>{});setTimeout(nextQ,kiss?1700:800);return}
+  if(ok){S.streak++;const kiss=!REDUCE;$('#after').innerHTML=`<div class="cheer">${!kiss?PG('penguin-correct.webp','tiny'):`<video class="kiss" src="${VID.kissHim}" autoplay muted playsinline preload="auto" aria-hidden="true"></video>`}<span>${S.streak>=3?`${S.streak} ברצף!`:'נכון!'}</span></div>`;const kv=$('.kiss');kv&&kv.play&&kv.play().catch(()=>{});setTimeout(nextQ,650);return}
   S.streak=0;
   btns[i].classList.add('bad');
   const w=q.w,shown=q.type==='pl'?`${AR(w.ar)} ברבים: ${AR(w.pl)}`:`${AR(w.ar)} = ${esc(w.he)}`;
