@@ -287,6 +287,7 @@ body.can-speak .spk{display:inline-flex}
 .shots{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .shots div{position:relative}
 .shots img{width:84px;height:84px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block}
+.shots .nothumb{display:grid;place-items:center;width:84px;height:84px;border-radius:12px;border:1px solid var(--line);font-size:13px;color:var(--muted)}
 .shots button{position:absolute;top:-6px;inset-inline-end:-6px;width:26px;height:26px;border-radius:50%;background:var(--night);color:#fff;font-size:15px;line-height:26px}
 .filebtn{position:relative;overflow:hidden}
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
@@ -1017,6 +1018,8 @@ const GKEY='arabic-vocab-v1-gkey';
 let GEM='';try{GEM=localStorage.getItem(GKEY)||''}catch(e){}
 const GMODELS=['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash'];
 let ADD=null;
+const ADDK='arabic-vocab-v1-adding';
+function addMark(on){try{on?sessionStorage.setItem(ADDK,JSON.stringify({f:ADD.f,nname:ADD.nname,cur:CUR,t:Date.now()})):sessionStorage.removeItem(ADDK)}catch(e){}}
 function startAdd(){
   ADD={f:LESSON(CUR)?CUR:'new',nname:'שיעור '+(lessons().length+1),imgs:[],busy:false,err:'',items:null,keyEdit:!GEM};
   go('add');
@@ -1044,8 +1047,9 @@ function addHTML(){
       <label class="btn filebtn">צילום<input type="file" accept="image/*" capture="environment" id="ph-cam"></label>
       <label class="btn alt filebtn">מהגלריה<input type="file" accept="image/*" multiple id="ph-gal"></label>
     </div>
-    ${A.imgs.length?`<div class="shots">${A.imgs.map((m,i)=>`<div><img src="${m.thumb}" alt="תמונה ${i+1}"><button data-act="ph-rm" data-i="${i}" aria-label="הסרת התמונה">×</button></div>`).join('')}</div>`:''}
+    ${A.imgs.length?`<div class="shots">${A.imgs.map((m,i)=>`<div>${m.thumb?`<img src="${m.thumb}" alt="תמונה ${i+1}">`:`<span class="nothumb">תמונה ${i+1}</span>`}<button data-act="ph-rm" data-i="${i}" aria-label="הסרת התמונה">×</button></div>`).join('')}</div>`:''}
   </div>
+  ${A.lost?`<div class="err">הטלפון סגר את האפליקציה בזמן הצילום, אז התמונה לא הגיעה. נסו שוב, או צלמו במצלמה הרגילה ובחרו את התמונה דרך "מהגלריה".</div>`:''}
   ${A.err?`<div class="err">${esc(A.err)}</div>`:''}
   <button class="btn" data-act="ph-go" ${A.imgs.length?'':'disabled'}>זיהוי המילים</button>
   ${!A.keyEdit?`<p class="note"><button class="link" data-act="gkey-edit">החלפת מפתח Gemini</button></p>`:''}`;
@@ -1080,7 +1084,9 @@ function readImg(file){
       t.width=Math.round(c.width*ts);t.height=Math.round(c.height*ts);t.getContext('2d').drawImage(c,0,0,t.width,t.height);
       res({mime:'image/jpeg',data:c.toDataURL('image/jpeg',.88).split(',')[1],thumb:t.toDataURL('image/jpeg',.7)});
     };
-    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('img'))};
+    img.onerror=()=>{URL.revokeObjectURL(url);
+      if(file.size>15e6){rej(new Error('img'));return}
+      const fr=new FileReader();fr.onload=()=>res({mime:file.type||'image/heic',data:String(fr.result).split(',')[1],thumb:''});fr.onerror=()=>rej(new Error('img'));fr.readAsDataURL(file)};
     img.src=url;
   });
 }
@@ -1096,7 +1102,10 @@ Keep the order of the page. If there are no Arabic words, return [].`;
 async function gemini(imgs){
   const parts=[{text:OCR_PROMPT},...imgs.map(m=>({inline_data:{mime_type:m.mime,data:m.data}}))];
   let last='';
-  for(const model of GMODELS){
+  const tries=[...GMODELS,GMODELS[0]];
+  for(let i=0;i<tries.length;i++){
+    const model=tries[i];
+    if(i===tries.length-1){if(last!=='busy'&&last!=='format')break;await new Promise(ok=>setTimeout(ok,3000))}
     let r;
     try{
       r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',
@@ -1107,13 +1116,15 @@ async function gemini(imgs){
     if(r.status===404){last='model';continue}
     if(!r.ok){
       const msg=(j.error&&j.error.message)||'';
-      if(r.status===429) throw new Error('quota');
       if(r.status===400&&/api key/i.test(msg)||r.status===403) throw new Error('key');
+      if(r.status===429&&!/overload|unavailable/i.test(msg)){last='quota';continue}
+      if(r.status>=500||r.status===429){last='busy';continue}
       throw new Error(msg||('http '+r.status));
     }
     const txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
-    const arr=JSON.parse(txt.replace(/^```(?:json)?|```$/g,''));
-    if(!Array.isArray(arr)) throw new Error('format');
+    let arr=null;
+    try{const a=txt.indexOf('['),b=txt.lastIndexOf(']');arr=JSON.parse(a>=0&&b>a?txt.slice(a,b+1):txt)}catch(e){}
+    if(!Array.isArray(arr)){last='format';continue}
     return arr;
   }
   throw new Error(last||'model');
@@ -1129,7 +1140,7 @@ async function runOCR(){
       .map(x=>{const dup=WORDS.some(w=>!w.base&&bare(w.ar)===bare(x.ar)&&heTokens(w.he).some(t=>heTokens(x.he).includes(t)));return {...x,dup,on:!dup}});
     if(!A.items.length){A.items=null;A.err='לא מצאתי מילים בערבית בתמונה. נסו לצלם שוב, קרוב יותר ובאור טוב.'}
   }catch(e){
-    const m={net:'אין חיבור לאינטרנט, או שהבקשה נחסמה. נסו שוב.',quota:'הגעתם למכסה החינמית של Gemini לרגע. חכו דקה ונסו שוב.',key:'המפתח של Gemini לא תקין. בדקו אותו והדביקו שוב.',model:'שירות הזיהוי לא זמין כרגע. נסו שוב מאוחר יותר.'};
+    const m={net:'אין חיבור לאינטרנט, או שהבקשה נחסמה. נסו שוב.',quota:'הגעתם למכסה החינמית של Gemini לרגע. חכו דקה ונסו שוב.',key:'המפתח של Gemini לא תקין. בדקו אותו והדביקו שוב.',model:'שירות הזיהוי לא זמין כרגע. נסו שוב מאוחר יותר.',busy:'שירות הזיהוי של גוגל עמוס כרגע. נסו שוב בעוד רגע.',format:'לא הצלחתי לקרוא את התשובה של שירות הזיהוי. נסו שוב.'};
     A.err=m[e.message]||('הזיהוי נכשל: '+e.message);
     if(e.message==='key') A.keyEdit=true;
   }
@@ -1144,17 +1155,20 @@ function saveReview(){
   const t=Date.now();
   list.forEach((x,i)=>P.words.push({id:uid('u')+i,f,ar:x.ar.trim(),he:x.he.trim(),cat:x.cat,pl:x.pl.trim(),note:x.note,t}));
   save();rebuild();
-  ADD=null;CUR=f;heroId=null;LMSG=`נוספו ${list.length} מילים לשיעור.`;
+  ADD=null;addMark(false);CUR=f;heroId=null;LMSG=`נוספו ${list.length} מילים לשיעור.`;
   DQ='';go('dict');
 }
 function readAddForm(){if(!ADD) return;const n=$('#ff-name');if(n) ADD.nname=n.value}
+document.addEventListener('click',e=>{const t=e.target;if(ADD&&t&&(t.id==='ph-cam'||t.id==='ph-gal'))addMark(true)},true);
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='ph-cam'||t.id==='ph-gal'){
     readAddForm();
-    const files=[...(t.files||[])];
-    for(const f of files){try{ADD.imgs.push(await readImg(f))}catch(err){ADD.err='לא הצלחתי לפתוח את אחת התמונות.'}}
-    if(files.length&&ADD.imgs.length&&ADD.err==='') ADD.err='';
+    const files=[...(t.files||[])];t.value='';
+    let bad=0;
+    for(const f of files){try{ADD.imgs.push(await readImg(f))}catch(err){bad++}}
+    ADD.err=bad?'לא הצלחתי לפתוח את אחת התמונות. נסו לצלם שוב או לבחור מהגלריה.':'';
+    ADD.lost=false;addMark(false);
     render();return;
   }
   if(t.id==='add-f'){readAddForm();ADD.f=t.value;render();return}
@@ -1296,7 +1310,7 @@ document.addEventListener('click',e=>{
     case 'stats':go('stats');break;
     case 'st-range':ST_RANGE=+el.dataset.n;render();break;
     case 'add':startAdd();break;
-    case 'add-close':ADD=null;go(LESSON(CUR)?'lesson':'home');break;
+    case 'add-close':ADD=null;addMark(false);go(CUR===ALL||LESSON(CUR)?'lesson':'home');break;
     case 'gkey-save':{const v=$('#gkey').value.trim();GEM=v;try{localStorage.setItem(GKEY,v)}catch(e){}readAddForm();ADD.keyEdit=!v;ADD.err='';render();break}
     case 'gkey-edit':readAddForm();ADD.keyEdit=true;render();break;
     case 'ph-rm':readAddForm();ADD.imgs.splice(+el.dataset.i,1);render();break;
@@ -1341,6 +1355,10 @@ document.addEventListener('keydown',e=>{
     else if(FC.flipped&&e.key==='2') fcNext(true);
   }
 });
+try{const r=JSON.parse(sessionStorage.getItem(ADDK)||'null');
+  sessionStorage.removeItem(ADDK);
+  if(r&&Date.now()-(r.t||0)<15*60e3){CUR=r.cur===ALL||LESSON(r.cur)?r.cur:null;ADD={f:r.f==='new'||LESSON(r.f)?r.f:'new',nname:r.nname||'שיעור חדש',imgs:[],busy:false,err:'',items:null,keyEdit:!GEM,lost:true};view='add'}
+}catch(e){}
 render();
 </script>
 </body>
