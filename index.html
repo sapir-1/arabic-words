@@ -1181,7 +1181,7 @@ const GKEY='arabic-vocab-v1-gkey';
 let GEM='';try{GEM=localStorage.getItem(GKEY)||''}catch(e){}
 /* Gemini models, tried in order. gemini-2.0-flash was shut down and gemini-2.5-flash is closed to new keys (2026),
    so the list holds current Flash models; the "latest" alias keeps pointing at Google's newest Flash. */
-const GMODELS=['gemini-flash-latest','gemini-3.8-flash','gemini-3.6-flash','gemini-2.5-flash-lite'];
+const GMODELS=['gemini-flash-latest','gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 const GTIMEOUT=60000;
 let OCR_RUN=0,OCR_AC=null;
 let ADD=null;
@@ -1308,7 +1308,7 @@ Do not list a plural as a separate item; put it in "pl". Skip titles, instructio
 Keep the order of the page. If there are no Arabic words, return [].`;
 async function gemini(imgs,run){
   const parts=[{text:OCR_PROMPT},...imgs.map(m=>({inline_data:{mime_type:m.mime,data:m.data}}))];
-  let last='',detail='',slow=0;
+  let last='',detail='',slow=0,quota=false;const notes=[];
   const tries=[...GMODELS,GMODELS[0]],noThink=new Set();
   for(let i=0;i<tries.length;i++){
     const model=tries[i];
@@ -1323,19 +1323,19 @@ async function gemini(imgs,run){
     }catch(e){
       clearTimeout(timer);
       if(run!==OCR_RUN) throw new Error('stop');
-      if(e&&e.name==='AbortError'){last='busy';detail=model+': timeout';if(++slow>=2)break;continue}
+      if(e&&e.name==='AbortError'){last='busy';detail=model+': timeout';notes.push(detail);if(++slow>=2)break;continue}
       throw new Error('net');
     }
     const j=await r.json().catch(()=>({}));
     clearTimeout(timer);
     const msg=(j.error&&j.error.message)||'';
-    if(!r.ok) detail=model+': '+r.status+(msg?' '+msg.slice(0,120):'');
+    if(!r.ok){detail=model+': '+r.status+(msg?' '+msg.slice(0,90):'');notes.push(detail)}
     if(r.status===404){last='model';continue}
-    if(r.status===400&&/thinking/i.test(msg)&&!noThink.has(model)){noThink.add(model);tries.splice(i+1,0,model);continue}
+    if(r.status===400&&!noThink.has(model)&&!/2\.5/.test(model)&&!/api[ _]?key|API_KEY_INVALID|key not valid|expired/i.test(msg)){noThink.add(model);tries.splice(i+1,0,model);continue}
     if(!r.ok){
       const keyBad=/api[ _]?key|API_KEY_INVALID|key not valid|expired/i.test(msg);
       if(keyBad&&(r.status===400||r.status===403||r.status===401)) throw new Error('key');
-      if(r.status===429&&!/overload|unavailable/i.test(msg)){last='quota';continue}
+      if(r.status===429&&!/overload|unavailable/i.test(msg)){last='quota';quota=true;continue}
       if(r.status>=500||r.status===429){last='busy';continue}
       /* a model this key may not use, or one Google retired: try the next one */
       if(r.status===400||r.status===403){last='model';continue}
@@ -1344,10 +1344,10 @@ async function gemini(imgs,run){
     const txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
     let arr=null;
     try{const a=txt.indexOf('['),b=txt.lastIndexOf(']');arr=JSON.parse(a>=0&&b>a?txt.slice(a,b+1):txt)}catch(e){}
-    if(!Array.isArray(arr)){last='format';detail=model+': bad answer';continue}
+    if(!Array.isArray(arr)){last='format';detail=model+': bad answer';notes.push(detail);continue}
     return arr;
   }
-  const err=new Error(last||'model');err.detail=detail;throw err;
+  const err=new Error(quota&&last==='model'?'quota':(last||'model'));err.detail=notes.join(' | ')||detail;throw err;
 }
 async function runOCR(){
   const A=ADD,run=++OCR_RUN,t0=Date.now();A.busy=true;A.err='';render();
