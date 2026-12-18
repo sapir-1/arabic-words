@@ -1173,7 +1173,11 @@ function confirmLessonDel(){
 /* ===== Add words from a photo (Gemini vision) ===== */
 const GKEY='arabic-vocab-v1-gkey';
 let GEM='';try{GEM=localStorage.getItem(GKEY)||''}catch(e){}
-const GMODELS=['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash'];
+/* Gemini models, tried in order. gemini-2.0-flash was shut down and gemini-2.5-flash is closed to new keys (2026),
+   so the list holds current Flash models; the "latest" alias keeps pointing at Google's newest Flash. */
+const GMODELS=['gemini-flash-latest','gemini-3.8-flash','gemini-3.6-flash','gemini-2.5-flash-lite'];
+const GTIMEOUT=60000;
+let OCR_RUN=0,OCR_AC=null;
 let ADD=null;
 const ADDK='arabic-vocab-v1-adding';
 function addMark(on){try{on?sessionStorage.setItem(ADDK,JSON.stringify({f:ADD.f,nname:ADD.nname,cur:CUR,t:Date.now()})):sessionStorage.removeItem(ADDK)}catch(e){}}
@@ -1184,7 +1188,7 @@ function startAdd(){
 function addHTML(){
   const A=ADD;
   const back=`<div class="topbar"><button class="iconbtn" data-act="add-close" aria-label="סגירה">${ICON_X}</button><h2>הוספת מילים מצילום</h2></div>`;
-  if(A.busy) return `${back}<div class="busy">${PG('penguin-camera.webp','mid bob')}<div class="spin"></div>קורא את המילים מהתמונה…<br><small>זה לוקח בדרך כלל 10–30 שניות</small></div>`;
+  if(A.busy) return `${back}<div class="busy">${PG('penguin-camera.webp','mid bob')}<div class="spin"></div>קורא את המילים מהתמונה…<br><small>זה לוקח בדרך כלל 10–30 שניות</small></div><button class="btn alt" data-act="ocr-stop">ביטול</button>`;
   if(A.items) return reviewHTML(back);
   if(A.bulk!=null) return bulkHTML();
   const fs=lessons().map(f=>`<option value="${f.id}" ${A.f===f.id?'selected':''}>${esc(f.name)}</option>`).join('');
@@ -1296,45 +1300,59 @@ Extract every Arabic vocabulary item that appears. Return ONLY a JSON array, eac
  "note": a short Hebrew note only if the page itself has one for this word, otherwise ""}
 Do not list a plural as a separate item; put it in "pl". Skip titles, instructions, example sentences and page numbers.
 Keep the order of the page. If there are no Arabic words, return [].`;
-async function gemini(imgs){
+async function gemini(imgs,run){
   const parts=[{text:OCR_PROMPT},...imgs.map(m=>({inline_data:{mime_type:m.mime,data:m.data}}))];
-  let last='';
+  let last='',detail='',slow=0;
   const tries=[...GMODELS,GMODELS[0]];
   for(let i=0;i<tries.length;i++){
     const model=tries[i];
+    if(run!==OCR_RUN) throw new Error('stop');
     if(i===tries.length-1){if(last!=='busy'&&last!=='format')break;await new Promise(ok=>setTimeout(ok,3000))}
     let r;
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),GTIMEOUT);OCR_AC=ac;
     try{
-      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',
+      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:ac.signal,
         headers:{'Content-Type':'application/json','x-goog-api-key':GEM},
         body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:0.1,responseMimeType:'application/json'}})});
-    }catch(e){throw new Error('net')}
+    }catch(e){
+      clearTimeout(timer);
+      if(run!==OCR_RUN) throw new Error('stop');
+      if(e&&e.name==='AbortError'){last='busy';detail=model+': timeout';if(++slow>=2)break;continue}
+      throw new Error('net');
+    }
     const j=await r.json().catch(()=>({}));
+    clearTimeout(timer);
+    const msg=(j.error&&j.error.message)||'';
+    if(!r.ok) detail=model+': '+r.status+(msg?' '+msg.slice(0,120):'');
     if(r.status===404){last='model';continue}
     if(!r.ok){
-      const msg=(j.error&&j.error.message)||'';
-      if(r.status===400&&/api key/i.test(msg)||r.status===403) throw new Error('key');
+      const keyBad=/api[ _]?key|API_KEY_INVALID|key not valid|expired/i.test(msg);
+      if(keyBad&&(r.status===400||r.status===403||r.status===401)) throw new Error('key');
       if(r.status===429&&!/overload|unavailable/i.test(msg)){last='quota';continue}
       if(r.status>=500||r.status===429){last='busy';continue}
-      throw new Error(msg||('http '+r.status));
+      /* a model this key may not use, or one Google retired: try the next one */
+      if(r.status===400||r.status===403){last='model';continue}
+      const err=new Error(msg||('http '+r.status));err.detail=detail;throw err;
     }
     const txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
     let arr=null;
     try{const a=txt.indexOf('['),b=txt.lastIndexOf(']');arr=JSON.parse(a>=0&&b>a?txt.slice(a,b+1):txt)}catch(e){}
-    if(!Array.isArray(arr)){last='format';continue}
+    if(!Array.isArray(arr)){last='format';detail=model+': bad answer';continue}
     return arr;
   }
-  throw new Error(last||'model');
+  const err=new Error(last||'model');err.detail=detail;throw err;
 }
 async function runOCR(){
-  const A=ADD;A.busy=true;A.err='';render();
+  const A=ADD,run=++OCR_RUN;A.busy=true;A.err='';render();
   try{
-    const arr=await gemini(A.imgs);
+    const arr=await gemini(A.imgs,run);
+    if(run!==OCR_RUN) return;
     A.items=toItems(arr);
     if(!A.items.length){A.items=null;A.err='לא מצאתי מילים בערבית בתמונה. נסו לצלם שוב, קרוב יותר ובאור טוב.'}
   }catch(e){
+    if(e.message==='stop'||run!==OCR_RUN) return;
     const m={net:'אין חיבור לאינטרנט, או שהבקשה נחסמה. נסו שוב.',quota:'הגעתם למכסה החינמית של Gemini לרגע. חכו דקה ונסו שוב.',key:'המפתח של Gemini לא תקין. בדקו אותו והדביקו שוב.',model:'שירות הזיהוי לא זמין כרגע. נסו שוב מאוחר יותר.',busy:'שירות הזיהוי של גוגל עמוס כרגע. נסו שוב בעוד רגע.',format:'לא הצלחתי לקרוא את התשובה של שירות הזיהוי. נסו שוב.'};
-    A.err=m[e.message]||('הזיהוי נכשל: '+e.message);
+    A.err=(m[e.message]||('הזיהוי נכשל: '+e.message))+(e.detail&&m[e.message]?' ('+e.detail+')':'');
     if(e.message==='key') A.keyEdit=true;
   }
   A.busy=false;
@@ -1510,7 +1528,7 @@ document.addEventListener('click',e=>{
     case 'stats':go('stats');break;
     case 'st-range':ST_RANGE=+el.dataset.n;render();break;
     case 'add':startAdd();break;
-    case 'add-close':ADD=null;addMark(false);go(CUR===ALL||LESSON(CUR)?'lesson':'home');break;
+    case 'add-close':OCR_RUN++;if(OCR_AC)OCR_AC.abort();ADD=null;addMark(false);go(CUR===ALL||LESSON(CUR)?'lesson':'home');break;
     case 'gkey-save':{const v=$('#gkey').value.trim();GEM=v;try{localStorage.setItem(GKEY,v)}catch(e){}readAddForm();ADD.keyEdit=!v;ADD.err='';render();break}
     case 'gkey-edit':readAddForm();ADD.keyEdit=true;render();break;
     case 'ph-rm':readAddForm();ADD.imgs.splice(+el.dataset.i,1);render();break;
@@ -1522,6 +1540,7 @@ document.addEventListener('click',e=>{
       break;
     case 'rv-save':saveReview();break;
     case 'rv-back':ADD.items=null;render();break;
+    case 'ocr-stop':OCR_RUN++;if(OCR_AC)OCR_AC.abort();if(ADD){ADD.busy=false;ADD.err=''}render();break;
     case 'bulk':startAdd();ADD.bulk='';render();break;
     case 'bulk-go':{
       readAddForm();const ta=$('#bulk-in');ADD.bulk=ta?ta.value:ADD.bulk;
