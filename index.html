@@ -1194,7 +1194,7 @@ function startAdd(){
 function addHTML(){
   const A=ADD;
   const back=`<div class="topbar"><button class="iconbtn" data-act="add-close" aria-label="סגירה">${ICON_X}</button><h2>הוספת מילים מצילום</h2></div>`;
-  if(A.busy) return `${back}<div class="busy">${PG('penguin-camera.webp','mid bob')}<div class="spin"></div>קורא את המילים מהתמונה…<br><small>זה לוקח בדרך כלל 10–30 שניות</small></div><button class="btn alt" data-act="ocr-stop">ביטול</button>`;
+  if(A.busy) return `${back}<div class="busy">${PG('penguin-camera.webp','mid bob')}<div class="spin"></div>קורא את המילים מהתמונה…<br><small>זה לוקח בדרך כלל 10–30 שניות · <span id="ocr-t">0</span> שניות</small></div><button class="btn alt" data-act="ocr-stop">ביטול</button>`;
   if(A.items) return reviewHTML(back);
   if(A.bulk!=null) return bulkHTML();
   const fs=lessons().map(f=>`<option value="${f.id}" ${A.f===f.id?'selected':''}>${esc(f.name)}</option>`).join('');
@@ -1309,7 +1309,7 @@ Keep the order of the page. If there are no Arabic words, return [].`;
 async function gemini(imgs,run){
   const parts=[{text:OCR_PROMPT},...imgs.map(m=>({inline_data:{mime_type:m.mime,data:m.data}}))];
   let last='',detail='',slow=0;
-  const tries=[...GMODELS,GMODELS[0]];
+  const tries=[...GMODELS,GMODELS[0]],noThink=new Set();
   for(let i=0;i<tries.length;i++){
     const model=tries[i];
     if(run!==OCR_RUN) throw new Error('stop');
@@ -1319,7 +1319,7 @@ async function gemini(imgs,run){
     try{
       r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:ac.signal,
         headers:{'Content-Type':'application/json','x-goog-api-key':GEM},
-        body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:0.1,responseMimeType:'application/json'}})});
+        body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:0.1,responseMimeType:'application/json',...(/2\.5/.test(model)||noThink.has(model)?{}:{thinkingConfig:{thinkingLevel:'low'}})}})});
     }catch(e){
       clearTimeout(timer);
       if(run!==OCR_RUN) throw new Error('stop');
@@ -1331,6 +1331,7 @@ async function gemini(imgs,run){
     const msg=(j.error&&j.error.message)||'';
     if(!r.ok) detail=model+': '+r.status+(msg?' '+msg.slice(0,120):'');
     if(r.status===404){last='model';continue}
+    if(r.status===400&&/thinking/i.test(msg)&&!noThink.has(model)){noThink.add(model);tries.splice(i+1,0,model);continue}
     if(!r.ok){
       const keyBad=/api[ _]?key|API_KEY_INVALID|key not valid|expired/i.test(msg);
       if(keyBad&&(r.status===400||r.status===403||r.status===401)) throw new Error('key');
@@ -1349,7 +1350,8 @@ async function gemini(imgs,run){
   const err=new Error(last||'model');err.detail=detail;throw err;
 }
 async function runOCR(){
-  const A=ADD,run=++OCR_RUN;A.busy=true;A.err='';render();
+  const A=ADD,run=++OCR_RUN,t0=Date.now();A.busy=true;A.err='';render();
+  const tick=setInterval(()=>{const e=document.getElementById('ocr-t');if(!A.busy||run!==OCR_RUN){clearInterval(tick);return}if(e)e.textContent=Math.round((Date.now()-t0)/1000)},1000);
   try{
     const arr=await gemini(A.imgs,run);
     if(run!==OCR_RUN) return;
