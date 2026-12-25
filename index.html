@@ -162,6 +162,10 @@ section{margin-top:28px}
 .mode.cam span{color:#D3EEEA}
 .mode.cam div{display:grid;gap:2px}
 .mode.cam svg{flex:none}
+.rsm{position:relative;margin:0 0 14px}
+.rsm .mode{border:1.5px solid var(--gold);background:var(--gold-soft);padding-inline-end:58px}
+.rsm .bar{align-self:stretch;margin-top:8px}
+.rsm .iconbtn{position:absolute;top:10px;inset-inline-end:10px;width:36px;height:36px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .tips ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .tips li{background:var(--gold-soft);border:1px solid #E8D59A;border-radius:14px;padding:10px 14px;font-size:16px}
@@ -747,6 +751,8 @@ function soft(w){const b=box(w);P.boxes[w.id]=Math.max(0,b-1);logDay(false,false
 /* everything inside a lesson works only on that lesson's words */
 /* CUR===ALL is the practice-everything view: every word from every lesson */
 const ALL='__all';
+/* kinds of quiz, and where a quiz stopped in the middle is kept (needed by the first render) */
+const QK={smart:'חזרה חכמה',quiz:'חידון',pl:'צורות רבים',miss:'תרגול טעויות'},QSK=LS+'-quiz';
 let OFF=new Set();
 try{const o=JSON.parse(localStorage.getItem(LS+'-off')||'[]');if(Array.isArray(o))OFF=new Set(o)}catch(e){}
 function saveOff(){try{localStorage.setItem(LS+'-off',JSON.stringify([...OFF]))}catch(e){}}
@@ -813,10 +819,10 @@ function importCode(txt){
 }
 
 /* ===== State & render ===== */
-function go(v){view=v;render();window.scrollTo(0,0)}
+function go(v){if(view==='quiz'&&v!=='quiz')quizOpen(null);view=v;render();window.scrollTo(0,0)}
 function render(){
   if(view!=='home'&&view!=='stats'&&view!=='add'&&CUR!==ALL&&!LESSON(CUR)) view='home';
-  const map={home:homeHTML,lesson:lessonHTML,quizSetup:quizSetupHTML,quiz:quizHTML,results:resultsHTML,cards:cardsHTML,cardsDone:cardsDoneHTML,match:matchHTML,dict:dictHTML,stats:statsHTML,add:addHTML};
+  const map={home:homeHTML,lesson:lessonHTML,quizSetup:quizSetupHTML,quiz:quizHTML,results:resultsHTML,resume:resumeHTML,cards:cardsHTML,cardsDone:cardsDoneHTML,match:matchHTML,dict:dictHTML,stats:statsHTML,add:addHTML};
   const oldV=$('.arch video');
   $('#app').innerHTML=`<div class="view">${map[view]()}</div>`;
   const nv=$('.arch video');if(nv&&oldV){nv.replaceWith(oldV)}
@@ -861,6 +867,7 @@ function homeHTML(){
       <span><b>${practiced?`היום: ${t.q} שאלות${st>1?` · ${st} ימים ברצף`:''}`:'עוד לא תרגלת היום'}</b><span>${practiced?`${t.m||0} מילים חדשות נקלטו. לקצב ההתקדמות`:(st?`רצף של ${st} ימים מחכה לך`:'בחרו שיעור ונתחיל')}</span></span></button>
   </header>
   <section>
+    ${resumeCards(quizList().slice(0,1),true)}
     <div class="sec-head"><h2>השיעורים שלי</h2><img src="${IMG['penguin-lessons.webp']}" alt="" aria-hidden="true" decoding="async"></div>
     ${all?`<button class="mode primary all-btn" data-act="open-all">${PG('penguin-teach.webp')}<b>האזור המתכלל</b><span>כל ${all} המילים במקום אחד. בוחרים שיעורים ומתרגלים</span></button>`:''}
     <div class="lessons-list">${L.map((F,i)=>lessonCard(F,i,L.length)).join('')}</div>
@@ -912,6 +919,7 @@ function lessonHTML(){
   <button class="btn alt danger-alt" data-act="l-del">מחיקת השיעור</button>`;
   return `${band}${pick}
   <section>
+    ${resumeCards(quizList().filter(x=>x.S.cur===CUR),false)}
     <button class="mode primary" data-act="smart">${PG('penguin-teach.webp')}<b>חזרה חכמה</b><span>10 שאלות. המילים שעוד לא נקלטו קודם${isAll?', מהשיעורים שבחרת':''}.</span></button>
     <div class="grid2">
       <button class="mode" data-act="cards"><b>כרטיסיות</b><span>הופכים ובודקים</span><i class="kufi" lang="ar" aria-hidden="true">بطاقات</i></button>
@@ -955,10 +963,83 @@ function makeQ(w,type){
   return {w,type,opts,ans:opts.indexOf(w)};
 }
 const randDir=()=>Math.random()<.5?'ar':'he';
-function startQuiz(words,typeFn,label){
+function startQuiz(words,typeFn,kind){
   if(!words.length) return;
-  QS={qs:words.map(w=>makeQ(w,typeFn(w))),i:0,res:[],streak:0,locked:false,label,need:{}};
+  QS={qs:words.map(w=>makeQ(w,typeFn(w))),i:0,res:[],streak:0,locked:false,cur:CUR,kind,label:QK[kind],need:{}};
   go('quiz');
+}
+
+/* ===== A quiz stopped in the middle =====
+   Saved on this device after every answer, because the phone may kill the app at any moment.
+   One saved quiz per lesson and kind. "open" is the quiz that was on screen, so a relaunch returns straight to it.
+   Words are kept by id and looked up again on resume, so edits and deletions since then are respected. */
+function quizStore(){
+  try{const o=JSON.parse(localStorage.getItem(QSK)||'null');if(o&&o.v===1&&o.s&&typeof o.s==='object')return o}catch(e){}
+  return {v:1,open:null,s:{}};
+}
+function quizWrite(o){try{localStorage.setItem(QSK,JSON.stringify(o))}catch(e){}}
+function quizKey(S){return S.cur+'|'+S.kind}
+function quizOpen(k){const o=quizStore();if(o.open!==k){o.open=k;quizWrite(o)}}
+function quizDrop(k){const o=quizStore();delete o.s[k];if(o.open===k)o.open=null;quizWrite(o)}
+function quizSave(S){
+  const k=quizKey(S),n=S.res.length;
+  if(n>=S.qs.length){quizDrop(k);return}
+  const o=quizStore();
+  o.s[k]={cur:S.cur,kind:S.kind,t:Date.now(),streak:S.streak,need:S.need,res:S.res.map(x=>x.ok?1:0).join(''),
+    qs:S.qs.map((q,i)=>i<n?[q.w.id,q.type]:[q.w.id,q.type,q.opts.map(x=>x.id)])};
+  o.open=k;quizWrite(o);
+}
+/* lite: only what the "continue" button shows. Returns null when nothing is left to continue. */
+function quizLoad(r,lite){
+  try{
+    if(!QK[r.kind]||!(r.cur===ALL||LESSON(r.cur))) return null;
+    const by=new Map(WORDS.map(w=>[w.id,w])),done=r.res.length,qs=[],res=[];
+    r.qs.forEach(([id,type,ids],n)=>{
+      const w=by.get(id);
+      if(!w||!['ar','he','pl'].includes(type)||(type==='pl'&&!w.pl)) return;
+      if(n<done){res.push({w,ok:r.res[n]==='1'});qs.push({w,type,opts:[],ans:-1});return}
+      if(lite){qs.push(null);return}
+      const opts=(Array.isArray(ids)?ids:[]).map(x=>by.get(x));
+      const good=opts.length>1&&opts.filter(x=>x===w).length===1&&opts.every(x=>x&&(x===w||(type==='pl'?x.pl&&bare(x.pl)!==bare(w.pl):!overlaps(x,w))));
+      qs.push(good?{w,type,opts,ans:opts.indexOf(w)}:makeQ(w,type));
+    });
+    if(!res.length||res.length>=qs.length) return null;
+    return {qs,i:res.length,res,streak:Math.min(res.length,+r.streak||0),locked:false,cur:r.cur,kind:r.kind,label:QK[r.kind],need:r.need&&typeof r.need==='object'?r.need:{}};
+  }catch(e){return null}
+}
+/* saved quizzes that can still be continued, newest first */
+function quizList(){
+  const o=quizStore();
+  return Object.keys(o.s).map(k=>({k,t:(o.s[k]&&o.s[k].t)||0,S:quizLoad(o.s[k],true)})).filter(x=>x.S).sort((a,b)=>b.t-a.t);
+}
+function quizSaved(kind){return quizList().find(x=>x.S.cur===CUR&&x.S.kind===kind)}
+function quizResume(k){
+  const r=quizStore().s[k];if(!r) return false;
+  const old=CUR;CUR=r.cur;
+  const S=quizLoad(r);if(!S){CUR=old;return false}
+  if(old!==CUR){heroId=null;heroOpen=false}
+  QS=S;quizOpen(k);go('quiz');
+  return true;
+}
+function quizAt(S){return `שאלה ${S.i+1} מתוך ${S.qs.length}`}
+function resumeCards(list,where){
+  return list.map(({k,S})=>`<div class="rsm"><button class="mode" data-act="q-resume" data-k="${esc(k)}"><b>להמשיך מאיפה שעצרתם</b><span>${S.label}${where?` · ${S.cur===ALL?'האזור המתכלל':esc(LNAME(S.cur))}`:''} · ${quizAt(S)}</span><span class="bar"><i style="width:${Math.round(S.i/S.qs.length*100)}%"></i></span></button><button class="iconbtn" data-act="q-drop" data-k="${esc(k)}" aria-label="מחיקת התרגול השמור">${ICON_X}</button></div>`).join('');
+}
+/* asked for a practice that has a saved one: continue it or start over */
+let RK='smart';
+function resumeHTML(){
+  const x=quizSaved(RK);
+  return `${titlebar(QK[RK])}
+  <div class="empty">${PG('penguin-teach.webp','mid')}<p>${x?`עצרתם ב${quizAt(x.S)}.`:'אין תרגול שמור.'}</p></div>
+  ${x?`<button class="btn" data-act="q-resume" data-k="${esc(x.k)}">להמשיך מאיפה שעצרתם</button>`:''}
+  <button class="btn${x?' alt':''}" data-act="${RK==='pl'?'plural':'smart'}" data-new="1">להתחיל מחדש</button>`;
+}
+function confirmQuizDrop(k){
+  DLG={kind:'quiz',id:k};
+  $('#dialog').innerHTML=`<div class="overlay" data-act="dlg-bg"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <h3 id="dlg-t">למחוק את התרגול השמור?</h3><p>המקום שבו עצרתם יימחק. מה שכבר למדתם נשאר.</p>
+    <button class="btn danger" data-act="dlg-quiz-drop">מחיקה</button><button class="btn alt" data-act="dlg-close">ביטול</button></div></div>`;
+  $('#dialog .btn.alt').focus();
 }
 function quizSetupHTML(){
   const isAll=CUR===ALL,n=isAll?pool().length:learned().length,tot=pool().length;
@@ -966,7 +1047,9 @@ function quizSetupHTML(){
   <div class="empty">${PG('penguin-teach.webp','mid')}<p>עוד לא למדת מילים בשיעור הזה. התחילו בכרטיסיות או בחזרה חכמה, ומילים שתענו עליהן יצטרפו לחידון.</p></div>
   <button class="btn" data-act="cards">לכרטיסיות</button>
   <button class="btn alt" data-act="smart">חזרה חכמה</button>`;
+  const sv=quizSaved('quiz');
   return `${titlebar('חידון')}
+  ${sv?`<p class="note" style="margin-top:0">עצרתם ב${quizAt(sv.S)}.</p><button class="btn" style="margin:0 0 26px" data-act="q-resume" data-k="${esc(sv.k)}">להמשיך מאיפה שעצרתם</button><h2>או להתחיל חידון חדש</h2>`:''}
   <p class="note" style="margin-top:0">${isAll?`החידון כולל את כל ${tot} המילים מהשיעורים שבחרת, בסדר אקראי,`:`למדת ${n} מתוך ${tot} המילים בשיעור. החידון כולל את כולן,`} ואחר כך חוזרים רק על מה שטעיתם בו. מה לשאול?</p>
   <div class="opts">
     <button class="opt" data-act="quiz-go" data-dir="ar"><span>מילה בערבית, בוחרים תרגום</span></button>
@@ -996,11 +1079,12 @@ function answer(i){
    if(!ok){S.need[id]=2;again(3)}
    else if(S.need[id]){S.need[id]--;if(S.need[id]>0)again(4)}}
   if(q.type==='pl'){ if(!ok) soft(q.w); else logDay(true,false); } else bump(q.w,ok);
+  if(!ok)S.streak=0;else S.streak++;
+  quizSave(S);
   const btns=[...document.querySelectorAll('.opt')];
   btns.forEach(b=>b.disabled=true);
   btns[q.ans].classList.add('ok');
-  if(ok){S.streak++;const kiss=!REDUCE;$('#after').innerHTML=`<div class="cheer">${!kiss?PG('penguin-correct.webp','tiny'):`<video class="kiss" src="${VID.kissHim}" autoplay muted playsinline preload="auto" aria-hidden="true"></video>`}<span>${S.streak>=3?`${S.streak} ברצף!`:'נכון!'}</span></div>`;const kv=$('.kiss');kv&&kv.play&&kv.play().catch(()=>{});setTimeout(nextQ,650);return}
-  S.streak=0;
+  if(ok){const kiss=!REDUCE;$('#after').innerHTML=`<div class="cheer">${!kiss?PG('penguin-correct.webp','tiny'):`<video class="kiss" src="${VID.kissHim}" autoplay muted playsinline preload="auto" aria-hidden="true"></video>`}<span>${S.streak>=3?`${S.streak} ברצף!`:'נכון!'}</span></div>`;const kv=$('.kiss');kv&&kv.play&&kv.play().catch(()=>{});setTimeout(()=>{if(QS===S)nextQ()},650);return}
   btns[i].classList.add('bad');
   const w=q.w,shown=q.type==='pl'?`${AR(w.ar)} ברבים: ${AR(w.pl)}`:`${AR(w.ar)} = ${esc(w.he)}`;
   $('#after').innerHTML=`<div class="fb">${PG('penguin-oops.webp','tiny')}<div><b>התשובה הנכונה:</b> ${shown}${w.note?`<div style="margin-top:6px">${arWrap(esc(w.note))}</div>`:''}</div></div><button class="btn" data-act="next">המשך</button>`;
@@ -1471,7 +1555,7 @@ function statsHTML(){
 /* ===== Dialog ===== */
 function confirmReset(){
   $('#dialog').innerHTML=`<div class="overlay" data-act="dlg-bg"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
-    <h3 id="dlg-t">לאפס את ההתקדמות?</h3><p>כל הסימונים של מילים שנקלטו ויומן התרגול יימחקו. השיעורים והמילים נשארים.</p>
+    <h3 id="dlg-t">לאפס את ההתקדמות?</h3><p>כל הסימונים של מילים שנקלטו, יומן התרגול ותרגולים שנעצרו באמצע יימחקו. השיעורים והמילים נשארים.</p>
     <button class="btn danger" data-act="dlg-reset">איפוס</button><button class="btn alt" data-act="dlg-close">ביטול</button></div></div>`;
   $('#dialog .btn.alt').focus();
 }
@@ -1518,11 +1602,14 @@ document.addEventListener('click',e=>{
     case 'dlg-word-del':{const w=P.words.find(x=>x.id===DLG.id);if(w){w.del=1;w.t=Date.now()}save();rebuild();closeDlg();render();break}
     case 'hero-open':heroOpen=true;render();break;
     case 'hero-next':{const cur=heroId;const c=smartPick(pool().filter(w=>w.id!==cur),5);heroId=(c[Math.floor(Math.random()*c.length)]||pool()[0]).id;heroOpen=false;render();break}
-    case 'smart':startQuiz(smartPick(pool(),10),w=>w.pl&&Math.random()<.3?'pl':randDir(),'חזרה חכמה');break;
+    case 'q-resume':if(!quizResume(el.dataset.k))render();break;
+    case 'q-drop':confirmQuizDrop(el.dataset.k);break;
+    case 'dlg-quiz-drop':quizDrop(DLG.id);closeDlg();render();break;
+    case 'smart':if(!el.dataset.new&&quizSaved('smart')){RK='smart';go('resume');break}startQuiz(smartPick(pool(),10),w=>w.pl&&Math.random()<.3?'pl':randDir(),'smart');break;
     case 'quiz-setup':go('quizSetup');break;
-    case 'quiz-go':{QUIZ_DIR=el.dataset.dir;const ws=shuffle(CUR===ALL?pool():learned());if(!ws.length){go('quizSetup');break}startQuiz(ws,()=>QUIZ_DIR==='mix'?randDir():QUIZ_DIR,'חידון');break}
-    case 'plural':{const ws=pool().filter(w=>w.pl);startQuiz(smartPick(ws,Math.min(10,ws.length)),()=>'pl','צורות רבים');break}
-    case 'retry-miss':{const miss=[...new Map(QS.res.filter(x=>!x.ok).map(x=>[x.w.id,x.w])).values()];startQuiz(shuffle(miss),randDir,'תרגול טעויות');break}
+    case 'quiz-go':{QUIZ_DIR=el.dataset.dir;const ws=shuffle(CUR===ALL?pool():learned());if(!ws.length){go('quizSetup');break}startQuiz(ws,()=>QUIZ_DIR==='mix'?randDir():QUIZ_DIR,'quiz');break}
+    case 'plural':{if(!el.dataset.new&&quizSaved('pl')){RK='pl';go('resume');break}const ws=pool().filter(w=>w.pl);startQuiz(smartPick(ws,Math.min(10,ws.length)),()=>'pl','pl');break}
+    case 'retry-miss':{const miss=[...new Map(QS.res.filter(x=>!x.ok).map(x=>[x.w.id,x.w])).values()];startQuiz(shuffle(miss),randDir,'miss');break}
     case 'ans':answer(+el.dataset.i);break;
     case 'next':nextQ();break;
     case 'cards':startCards();break;
@@ -1574,7 +1661,7 @@ document.addEventListener('click',e=>{
     case 'reset':confirmReset();break;
     case 'dlg-close':closeDlg();break;
     case 'dlg-bg':if(e.target===el)closeDlg();break;
-    case 'dlg-reset':P.boxes={};P.days={};save();closeDlg();render();break;
+    case 'dlg-reset':P.boxes={};P.days={};save();quizWrite({v:1,open:null,s:{}});closeDlg();render();break;
   }
 });
 document.addEventListener('keydown',e=>{
@@ -1593,7 +1680,8 @@ try{const r=JSON.parse(sessionStorage.getItem(ADDK)||'null');
   sessionStorage.removeItem(ADDK);
   if(r&&Date.now()-(r.t||0)<15*60e3){CUR=r.cur===ALL||LESSON(r.cur)?r.cur:null;ADD={f:r.f==='new'||LESSON(r.f)?r.f:'new',nname:r.nname||'שיעור חדש',imgs:[],busy:false,err:'',items:null,keyEdit:!GEM,lost:true};view='add'}
 }catch(e){}
-render();
+/* the app was closed in the middle of a quiz: go straight back to it */
+{const k=view==='home'&&quizStore().open;if(!(k&&quizResume(k)))render()}
 </script>
 </body>
 </html>
