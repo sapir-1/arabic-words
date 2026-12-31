@@ -647,7 +647,7 @@ if(!Array.isArray(P.folders)) P.folders=[];
 if(!Array.isArray(P.words)) P.words=[];
 let remoteRef=null,writing=false,pending=false,wTimer=null;
 let SYNC={s:'checking',why:''},XMSG='';
-let view='home',CUR=null,heroId=null,heroOpen=false,QS=null,FC=null,M=null,DQ='',FC_DIR='ar',QUIZ_DIR='mix',ST_RANGE=7;
+let view='home',CUR=null,heroId=null,heroOpen=false,QS=null,FC=null,M=null,DQ='',FC_DIR='ar',QUIZ_DIR='mix',QUIZ_KNOWN=false,ST_RANGE=7;
 
 /* lessons = P.folders (the two built-in lessons have fixed ids L1/L2) */
 const lessons=()=>P.folders.filter(f=>!f.del).sort((a,b)=>(a.o||0)-(b.o||0)||(a.t||0)-(b.t||0));
@@ -923,7 +923,7 @@ function lessonHTML(){
     <button class="mode primary" data-act="smart">${PG('penguin-teach.webp')}<b>חזרה חכמה</b><span>10 שאלות. המילים שעוד לא נקלטו קודם${isAll?', מהשיעורים שבחרת':''}.</span></button>
     <div class="grid2">
       <button class="mode" data-act="cards"><b>כרטיסיות</b><span>הופכים ובודקים</span><i class="kufi" lang="ar" aria-hidden="true">بطاقات</i></button>
-      <button class="mode" data-act="quiz-setup"><b>חידון</b><span>${isAll?`כל ${p.length} המילים שנבחרו`:'ארבע תשובות'}</span><i class="kufi" lang="ar" aria-hidden="true">اختبار</i></button>
+      <button class="mode" data-act="quiz-setup"><b>חידון</b><span>${isAll?`כל ${p.length} המילים שנבחרו`:`כל ${p.length} המילים בשיעור`}</span><i class="kufi" lang="ar" aria-hidden="true">اختبار</i></button>
       <button class="mode" data-act="match"><b>התאמה</b><span>מילה ותרגום</span><i class="kufi" lang="ar" aria-hidden="true">توصيل</i></button>
       ${p.some(w=>w.pl)?`<button class="mode" data-act="plural"><b>צורות רבים</b><span>בוחרים את הרבים</span><i class="kufi" lang="ar" aria-hidden="true">جمع</i></button>`:''}
     </div>
@@ -1042,15 +1042,13 @@ function confirmQuizDrop(k){
   $('#dialog .btn.alt').focus();
 }
 function quizSetupHTML(){
-  const isAll=CUR===ALL,n=isAll?pool().length:learned().length,tot=pool().length;
-  if(!n) return `${titlebar('חידון')}
-  <div class="empty">${PG('penguin-teach.webp','mid')}<p>עוד לא למדת מילים בשיעור הזה. התחילו בכרטיסיות או בחזרה חכמה, ומילים שתענו עליהן יצטרפו לחידון.</p></div>
-  <button class="btn" data-act="cards">לכרטיסיות</button>
-  <button class="btn alt" data-act="smart">חזרה חכמה</button>`;
+  /* a quiz covers every word; inside a lesson it can be narrowed to words already answered once */
+  const isAll=CUR===ALL,n=learned().length,tot=pool().length,part=!isAll&&n>0&&n<tot,known=part&&QUIZ_KNOWN;
   const sv=quizSaved('quiz');
   return `${titlebar('חידון')}
   ${sv?`<p class="note" style="margin-top:0">עצרתם ב${quizAt(sv.S)}.</p><button class="btn" style="margin:0 0 26px" data-act="q-resume" data-k="${esc(sv.k)}">להמשיך מאיפה שעצרתם</button><h2>או להתחיל חידון חדש</h2>`:''}
-  <p class="note" style="margin-top:0">${isAll?`החידון כולל את כל ${tot} המילים מהשיעורים שבחרת, בסדר אקראי,`:`למדת ${n} מתוך ${tot} המילים בשיעור. החידון כולל את כולן,`} ואחר כך חוזרים רק על מה שטעיתם בו. מה לשאול?</p>
+  ${part?`<div class="dirs" role="group" aria-label="אילו מילים בחידון"><button data-act="quiz-scope" data-known="" aria-pressed="${!known}">כל המילים (${tot})</button><button data-act="quiz-scope" data-known="1" aria-pressed="${known}">רק מה שתרגלתי (${n})</button></div>`:''}
+  <p class="note" style="margin-top:0">${isAll?`החידון כולל את כל ${tot} המילים מהשיעורים שבחרת, בסדר אקראי,`:known?`החידון כולל את ${n} המילים שכבר ענית עליהן, בסדר אקראי,`:`החידון כולל את כל ${tot} המילים בשיעור, בסדר אקראי,`} ואחר כך חוזרים רק על מה שטעיתם בו. מה לשאול?</p>
   <div class="opts">
     <button class="opt" data-act="quiz-go" data-dir="ar"><span>מילה בערבית, בוחרים תרגום</span></button>
     <button class="opt" data-act="quiz-go" data-dir="he"><span>מילה בעברית, בוחרים בערבית</span></button>
@@ -1606,8 +1604,9 @@ document.addEventListener('click',e=>{
     case 'q-drop':confirmQuizDrop(el.dataset.k);break;
     case 'dlg-quiz-drop':quizDrop(DLG.id);closeDlg();render();break;
     case 'smart':if(!el.dataset.new&&quizSaved('smart')){RK='smart';go('resume');break}startQuiz(smartPick(pool(),10),w=>w.pl&&Math.random()<.3?'pl':randDir(),'smart');break;
-    case 'quiz-setup':go('quizSetup');break;
-    case 'quiz-go':{QUIZ_DIR=el.dataset.dir;const ws=shuffle(CUR===ALL?pool():learned());if(!ws.length){go('quizSetup');break}startQuiz(ws,()=>QUIZ_DIR==='mix'?randDir():QUIZ_DIR,'quiz');break}
+    case 'quiz-setup':QUIZ_KNOWN=false;go('quizSetup');break;
+    case 'quiz-scope':QUIZ_KNOWN=!!el.dataset.known;render();break;
+    case 'quiz-go':{QUIZ_DIR=el.dataset.dir;const kn=CUR!==ALL&&QUIZ_KNOWN?learned():[],ws=shuffle(kn.length?kn:pool());if(!ws.length){go('quizSetup');break}startQuiz(ws,()=>QUIZ_DIR==='mix'?randDir():QUIZ_DIR,'quiz');break}
     case 'plural':{if(!el.dataset.new&&quizSaved('pl')){RK='pl';go('resume');break}const ws=pool().filter(w=>w.pl);startQuiz(smartPick(ws,Math.min(10,ws.length)),()=>'pl','pl');break}
     case 'retry-miss':{const miss=[...new Map(QS.res.filter(x=>!x.ok).map(x=>[x.w.id,x.w])).values()];startQuiz(shuffle(miss),randDir,'miss');break}
     case 'ans':answer(+el.dataset.i);break;
