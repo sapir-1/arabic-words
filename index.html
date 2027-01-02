@@ -614,6 +614,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const bare=s=>s.replace(/[ً-ْٰـ]/g,'').replace(/[أإآٱ]/g,'ا').trim();
+/* keep the two alphabets apart: a Hebrew ayin touching an Arabic letter/vowel mark is always a typo for the Arabic one */
+const fixAr=s=>String(s||'').replace(/([\u0621-\u0652\u0670])\u05E2/g,'$1\u0639').replace(/\u05E2(?=[\u0621-\u0652\u0670])/g,'\u0639');
+const hasHe=s=>/[\u05D0-\u05EA]/.test(String(s||''));
 const heTokens=s=>s.replace(/[?"״.…]/g,'').split(/[,;()]/).map(t=>t.trim()).filter(Boolean);
 function overlaps(a,b){
   if(bare(a.ar)===bare(b.ar)) return true;
@@ -666,6 +669,8 @@ function migrate(){
   P.words.forEach(w=>{if(SRC2L[w.f]){w.f=SRC2L[w.f];ch=true}});
   /* folders made before lessons existed get an order after the built-in ones */
   P.folders.filter(f=>typeof f.o!=='number').sort((a,b)=>(a.t||0)-(b.t||0)).forEach((f,i)=>{f.o=2+i;ch=true});
+  /* repair words saved earlier with a Hebrew ayin; a new t lets the fix reach the other devices */
+  P.words.forEach(w=>{if(w.del) return;const a=fixAr(w.ar),p=fixAr(w.pl);if(a!==String(w.ar||'')||p!==String(w.pl||'')){w.ar=a;w.pl=p;w.t=Date.now();ch=true}});
   if(ch) saveLocal();
 }
 function rebuild(){
@@ -1184,7 +1189,7 @@ function matchTap(side,id){
 
 /* ===== Words of the lesson (dictionary) ===== */
 function wordRow(w){
-  return `<div class="row">${AR(w.ar)}<span class="he">${esc(w.he)}<small>${CAT[w.cat]}</small></span><span class="end"><span class="dots" aria-label="התקדמות ${box(w)} מתוך 5">${[0,1,2,3,4].map(i=>`<i class="${i<box(w)?'f':''}"></i>`).join('')}</span>${spk(w.ar,'mini')}${w.custom&&!w.base?`<button class="edit" data-act="w-edit" data-id="${w.id}">עריכה</button>`:''}</span></div>`;
+  return `<div class="row">${AR(w.ar)}<span class="he">${esc(w.he)}<small>${CAT[w.cat]}${hasHe(w.ar)?' · יש אות עברית במילה':''}</small></span><span class="end"><span class="dots" aria-label="התקדמות ${box(w)} מתוך 5">${[0,1,2,3,4].map(i=>`<i class="${i<box(w)?'f':''}"></i>`).join('')}</span>${spk(w.ar,'mini')}${w.custom&&!w.base?`<button class="edit" data-act="w-edit" data-id="${w.id}">עריכה</button>`:''}</span></div>`;
 }
 function dictHTML(){
   const msg=LMSG;LMSG='';
@@ -1323,7 +1328,7 @@ const HEADS=[[/שמות? עצם/,'n'],[/שמות? תואר/,'adj'],[/פעל/,'v'
 function parseBulk(txt){
   const out=[];let cat='n';
   for(let line of String(txt).split(/\r?\n/)){
-    line=line.replace(/^[\s*•·\-–—\d.)]+/,'').trim();
+    line=fixAr(line).replace(/^[\s*•·\-–—\d.)]+/,'').trim();
     if(!line) continue;
     if(!/[\u0600-\u06FF]/.test(line)){const h=HEADS.find(([r])=>r.test(line));if(h) cat=h[1];continue}
     let note='',pres='';
@@ -1356,6 +1361,7 @@ function reviewHTML(back){
       <input class="in" data-rv="he" data-i="${i}" value="${esc(it.he)}" aria-label="תרגום">
       <div class="rv-2"><select class="in" data-rv="cat" data-i="${i}" aria-label="סוג המילה">${cats(it.cat)}</select>
       <input class="in ar" dir="rtl" lang="ar" data-rv="pl" data-i="${i}" value="${esc(it.pl)}" placeholder="רבים" aria-label="צורת רבים"></div>
+      ${hasHe(it.ar)||hasHe(it.pl)?'<small class="dup">יש אות עברית בתוך המילה בערבית. כדאי לתקן.</small>':''}
       ${it.dup?'<small class="dup">המילה כבר קיימת באפליקציה</small>':''}
     </div></div>`).join('')}
   <div class="sticky"><button class="btn" data-act="rv-save" id="rv-save">הוספת ${n} מילים</button></div>
@@ -1450,7 +1456,7 @@ async function runOCR(){
 }
 function toItems(arr){
     const seen=new Set();
-    return arr.map(x=>({ar:String(x.ar||'').trim(),he:String(x.he||'').trim(),cat:CAT[x.cat]&&x.cat!=='pl'?x.cat:'n',pl:String(x.pl||'').trim(),note:String(x.note||'').trim()}))
+    return arr.map(x=>({ar:fixAr(x.ar).trim(),he:String(x.he||'').trim(),cat:CAT[x.cat]&&x.cat!=='pl'?x.cat:'n',pl:fixAr(x.pl).trim(),note:String(x.note||'').trim()}))
       .filter(x=>x.ar&&/[؀-ۿ]/.test(x.ar))
       .filter(x=>{const k=bare(x.ar)+'|'+x.he;if(seen.has(k))return false;seen.add(k);return true})
       .map(x=>{const dup=WORDS.some(w=>!w.base&&bare(w.ar)===bare(x.ar)&&heTokens(w.he).some(t=>heTokens(x.he).includes(t)));return {...x,dup,on:!dup}});
@@ -1461,7 +1467,7 @@ function saveReview(){
   let f=A.f;
   if(f==='new') f=createLesson(A.nname||'שיעור חדש',todayISO());
   const t=Date.now();
-  list.forEach((x,i)=>P.words.push({id:uid('u')+i,f,ar:x.ar.trim(),he:x.he.trim(),cat:x.cat,pl:x.pl.trim(),note:x.note,t}));
+  list.forEach((x,i)=>P.words.push({id:uid('u')+i,f,ar:fixAr(x.ar).trim(),he:x.he.trim(),cat:x.cat,pl:fixAr(x.pl).trim(),note:x.note,t}));
   save();rebuild();
   ADD=null;addMark(false);CUR=f;heroId=null;LMSG=`נוספו ${list.length} מילים לשיעור.`;
   DQ='';go('dict');
@@ -1591,9 +1597,9 @@ document.addEventListener('click',e=>{
     case 'w-new':wordDlg(null);break;
     case 'w-edit':wordDlg(el.dataset.id);break;
     case 'dlg-word-save':{
-      const ar=$('#wd-ar').value.trim(),he=$('#wd-he').value.trim();
+      const ar=fixAr($('#wd-ar').value).trim(),he=$('#wd-he').value.trim();
       if(!ar||!he){$('#dlg-err').hidden=false;break}
-      const v={ar,he,pl:$('#wd-pl').value.trim(),cat:$('#wd-cat').value,f:$('#wd-f').value,t:Date.now()};
+      const v={ar,he,pl:fixAr($('#wd-pl').value).trim(),cat:$('#wd-cat').value,f:$('#wd-f').value,t:Date.now()};
       if(DLG.id) Object.assign(P.words.find(x=>x.id===DLG.id),v);
       else P.words.push({id:uid('u'),note:'',...v});
       save();rebuild();closeDlg();render();break}
