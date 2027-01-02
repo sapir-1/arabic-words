@@ -614,8 +614,11 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const bare=s=>s.replace(/[ً-ْٰـ]/g,'').replace(/[أإآٱ]/g,'ا').trim();
-/* keep the two alphabets apart: a Hebrew ayin touching an Arabic letter/vowel mark is always a typo for the Arabic one */
-const fixAr=s=>String(s||'').replace(/([\u0621-\u0652\u0670])\u05E2/g,'$1\u0639').replace(/\u05E2(?=[\u0621-\u0652\u0670])/g,'\u0639');
+/* keep the two alphabets apart: a Hebrew ayin touching Arabic, or a Hebrew yod right before it, is a typo for the Arabic letter.
+   A yod at the end of a word is left alone (it could be ي or ى) and gets flagged instead. */
+const fixLet=s=>String(s||'').replace(/([\u0621-\u0652\u0670])\u05E2/g,'$1\u0639').replace(/\u05E2(?=[\u0621-\u0652\u0670])/g,'\u0639').replace(/\u05D9(?=[\u0621-\u0652\u0670])/g,'\u064A');
+/* an Arabic field also loses a stray apostrophe (or the page's ע׳ mark) standing alone between two forms */
+const fixAr=s=>fixLet(s).replace(/\s+\u05E2?['\u05F3\u2018\u2019\u02BC`\u00B4]\s+(?=[\u0621-\u064A])/g,' ');
 const hasHe=s=>/[\u05D0-\u05EA]/.test(String(s||''));
 const heTokens=s=>s.replace(/[?"״.…]/g,'').split(/[,;()]/).map(t=>t.trim()).filter(Boolean);
 function overlaps(a,b){
@@ -669,7 +672,7 @@ function migrate(){
   P.words.forEach(w=>{if(SRC2L[w.f]){w.f=SRC2L[w.f];ch=true}});
   /* folders made before lessons existed get an order after the built-in ones */
   P.folders.filter(f=>typeof f.o!=='number').sort((a,b)=>(a.t||0)-(b.t||0)).forEach((f,i)=>{f.o=2+i;ch=true});
-  /* repair words saved earlier with a Hebrew ayin; a new t lets the fix reach the other devices */
+  /* repair words saved earlier with Hebrew letters; a new t lets the fix reach the other devices */
   P.words.forEach(w=>{if(w.del) return;const a=fixAr(w.ar),p=fixAr(w.pl);if(a!==String(w.ar||'')||p!==String(w.pl||'')){w.ar=a;w.pl=p;w.t=Date.now();ch=true}});
   if(ch) saveLocal();
 }
@@ -1328,7 +1331,7 @@ const HEADS=[[/שמות? עצם/,'n'],[/שמות? תואר/,'adj'],[/פעל/,'v'
 function parseBulk(txt){
   const out=[];let cat='n';
   for(let line of String(txt).split(/\r?\n/)){
-    line=fixAr(line).replace(/^[\s*•·\-–—\d.)]+/,'').trim();
+    line=fixLet(line).replace(/^[\s*•·\-–—\d.)]+/,'').trim();
     if(!line) continue;
     if(!/[\u0600-\u06FF]/.test(line)){const h=HEADS.find(([r])=>r.test(line));if(h) cat=h[1];continue}
     let note='',pres='';
