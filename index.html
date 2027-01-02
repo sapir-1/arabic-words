@@ -619,6 +619,26 @@ const bare=s=>s.replace(/[ً-ْٰـ]/g,'').replace(/[أإآٱ]/g,'ا').trim();
 const fixLet=s=>String(s||'').replace(/([\u0621-\u0652\u0670])\u05E2/g,'$1\u0639').replace(/\u05E2(?=[\u0621-\u0652\u0670])/g,'\u0639').replace(/\u05D9(?=[\u0621-\u0652\u0670])/g,'\u064A');
 /* an Arabic field also loses a stray apostrophe (or the page's ע׳ mark) standing alone between two forms */
 const fixAr=s=>fixLet(s).replace(/\s+\u05E2?['\u05F3\u2018\u2019\u02BC`\u00B4]\s+(?=[\u0621-\u064A])/g,' ');
+/* textbook shorthand: a bare ات as the plural means "replace ة with ات" (بَلَدِيَّة ← بَلَدِيَّات). Words it can't be built from safely are left as written. */
+const pluralAt=ar=>{
+  const a=String(ar||'').trim(),vow=/[\u064B-\u0652]/.test(a);
+  /* drop the vowel marks at the end but keep a shadda, whichever order they were typed in */
+  const cut=x=>x.replace(/[\u064B-\u0652]+$/,m=>m.includes('\u0651')?'\u0651':'');
+  let t=cut(a);
+  if(!t||/[\s\/,،]/.test(t)) return '';
+  if(/\u0629$/.test(t)) t=cut(t.slice(0,-1));
+  if(/[\u0627\u0649\u0621\u0622]$/.test(t)) return '';
+  return t+(vow?'\u064E':'')+'\u0627\u062A';
+};
+const AT=/^[\s\-–—\u0640.…]*\u064E?\u0627\u062A[\u064B-\u0652]?$/;
+const fixPl=(pl,ar)=>{const s=fixAr(pl).trim();return s.split(/\s*[,،\/]\s*/).some(x=>AT.test(x))?s.split(/\s*[,،\/]\s*/).filter(Boolean).map(x=>AT.test(x)?pluralAt(ar)||x:x).join(' / '):s};
+/* one cleaned pair; also splits a plural that was left inside the word: "X (ج) Y" */
+const normW=(ar,pl)=>{
+  let a=fixAr(ar).trim(),p=String(pl||'');
+  const m=a.match(/^(.+?)\s*\(\s*ج\s*\)\s*(.+)$/);
+  if(m){a=m[1].trim();if(!p.trim())p=m[2]}
+  return {ar:a,pl:fixPl(p,a)};
+};
 const hasHe=s=>/[\u05D0-\u05EA]/.test(String(s||''));
 const heTokens=s=>s.replace(/[?"״.…]/g,'').split(/[,;()]/).map(t=>t.trim()).filter(Boolean);
 function overlaps(a,b){
@@ -673,7 +693,7 @@ function migrate(){
   /* folders made before lessons existed get an order after the built-in ones */
   P.folders.filter(f=>typeof f.o!=='number').sort((a,b)=>(a.t||0)-(b.t||0)).forEach((f,i)=>{f.o=2+i;ch=true});
   /* repair words saved earlier with Hebrew letters; a new t lets the fix reach the other devices */
-  P.words.forEach(w=>{if(w.del) return;const a=fixAr(w.ar),p=fixAr(w.pl);if(a!==String(w.ar||'')||p!==String(w.pl||'')){w.ar=a;w.pl=p;w.t=Date.now();ch=true}});
+  P.words.forEach(w=>{if(w.del) return;const {ar:a,pl:p}=normW(w.ar,w.pl);if(a!==String(w.ar||'')||p!==String(w.pl||'')){w.ar=a;w.pl=p;w.t=Date.now();ch=true}});
   if(ch) saveLocal();
 }
 function rebuild(){
@@ -1395,6 +1415,8 @@ Extract every Arabic vocabulary item that appears. Return ONLY a JSON array, eac
  "cat": one of n (noun), adj (adjective), v (verb), pron (pronoun), prep (preposition), q (question word), conj (conjunction), alt (or-word), voc (vocative), neg (negation), cond (condition word), adv (adverb),
  "pl": the plural form if the page shows one (often after "ר׳" or "ج"), otherwise "",
  "note": a short Hebrew note only if the page itself has one for this word, otherwise ""}
+If the page marks the plural only with the ending "ات" (for example "بَلَدِيَّة (ج) ات"), write the full plural word in "pl" (بَلَدِيَّات). If there are several plurals, separate them with " / ".
+Use only Arabic letters in "ar" and "pl", never Hebrew look-alikes.
 Do not list a plural as a separate item; put it in "pl". Skip titles, instructions, example sentences and page numbers.
 Keep the order of the page. If there are no Arabic words, return [].`;
 async function gemini(imgs,run){
@@ -1459,7 +1481,7 @@ async function runOCR(){
 }
 function toItems(arr){
     const seen=new Set();
-    return arr.map(x=>({ar:fixAr(x.ar).trim(),he:String(x.he||'').trim(),cat:CAT[x.cat]&&x.cat!=='pl'?x.cat:'n',pl:fixAr(x.pl).trim(),note:String(x.note||'').trim()}))
+    return arr.map(x=>({...normW(x.ar,x.pl),he:String(x.he||'').trim(),cat:CAT[x.cat]&&x.cat!=='pl'?x.cat:'n',note:String(x.note||'').trim()}))
       .filter(x=>x.ar&&/[؀-ۿ]/.test(x.ar))
       .filter(x=>{const k=bare(x.ar)+'|'+x.he;if(seen.has(k))return false;seen.add(k);return true})
       .map(x=>{const dup=WORDS.some(w=>!w.base&&bare(w.ar)===bare(x.ar)&&heTokens(w.he).some(t=>heTokens(x.he).includes(t)));return {...x,dup,on:!dup}});
@@ -1470,7 +1492,7 @@ function saveReview(){
   let f=A.f;
   if(f==='new') f=createLesson(A.nname||'שיעור חדש',todayISO());
   const t=Date.now();
-  list.forEach((x,i)=>P.words.push({id:uid('u')+i,f,ar:fixAr(x.ar).trim(),he:x.he.trim(),cat:x.cat,pl:fixAr(x.pl).trim(),note:x.note,t}));
+  list.forEach((x,i)=>P.words.push({id:uid('u')+i,f,...normW(x.ar,x.pl),he:x.he.trim(),cat:x.cat,note:x.note,t}));
   save();rebuild();
   ADD=null;addMark(false);CUR=f;heroId=null;LMSG=`נוספו ${list.length} מילים לשיעור.`;
   DQ='';go('dict');
@@ -1600,9 +1622,9 @@ document.addEventListener('click',e=>{
     case 'w-new':wordDlg(null);break;
     case 'w-edit':wordDlg(el.dataset.id);break;
     case 'dlg-word-save':{
-      const ar=fixAr($('#wd-ar').value).trim(),he=$('#wd-he').value.trim();
+      const {ar,pl}=normW($('#wd-ar').value,$('#wd-pl').value),he=$('#wd-he').value.trim();
       if(!ar||!he){$('#dlg-err').hidden=false;break}
-      const v={ar,he,pl:fixAr($('#wd-pl').value).trim(),cat:$('#wd-cat').value,f:$('#wd-f').value,t:Date.now()};
+      const v={ar,he,pl,cat:$('#wd-cat').value,f:$('#wd-f').value,t:Date.now()};
       if(DLG.id) Object.assign(P.words.find(x=>x.id===DLG.id),v);
       else P.words.push({id:uid('u'),note:'',...v});
       save();rebuild();closeDlg();render();break}
